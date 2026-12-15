@@ -10,9 +10,9 @@ const brandFont = Manrope({
 });
 
 export const metadata: Metadata = {
-  title: "Nasaq — A clearer way to move your money",
+  title: "Nasaq — Clear inventory for independent shops",
   description:
-    "A thoughtful everyday money account for spending, saving, and sending with more confidence.",
+    "Keep products, orders, and restocks in one clear inventory workspace for small shops.",
 };
 
 export default function RootLayout({

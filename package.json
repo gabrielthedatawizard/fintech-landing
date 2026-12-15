@@ -1,5 +1,5 @@
 {
-  "name": "nasaq-fintech-landing",
+  "name": "nasaq-inventory-workspace",
   "version": "1.0.0",
   "private": true,
   "scripts": {
@@ -8,6 +8,8 @@
     "start": "next start"
   },
   "dependencies": {
+    "lucide-react": "^1.92.0",
+    "motion": "^15.0.3",
     "next": "latest",
     "react": "latest",
     "react-dom": "latest"
