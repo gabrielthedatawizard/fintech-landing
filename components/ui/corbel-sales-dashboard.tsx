@@ -87,6 +87,8 @@ export interface CorbelDashboardProps {
   palette?: CorbelPalette;
   /** Starting theme; the dock button and Settings switch it afterwards. */
   theme?: CorbelTheme;
+  /** Start the shell on the shop's inventory view when used as an inventory workspace. */
+  initialView?: "dashboard" | "products";
   className?: string;
 }
 
@@ -2158,7 +2160,7 @@ interface NavItem { id: View; label: string; icon: LucideIcon; full?: boolean }
 const PAGES: Record<View, NavItem> = {
   dashboard: { id: "dashboard", label: "Dashboard", icon: LayoutGrid },
   orders: { id: "orders", label: "Orders", icon: ShoppingCart },
-  products: { id: "products", label: "Products", icon: Package },
+  products: { id: "products", label: "Inventory", icon: Package },
   customers: { id: "customers", label: "Customers", icon: Users, full: true },
   feedback: { id: "feedback", label: "Feedback", icon: MessageSquareHeart, full: true },
   messages: { id: "messages", label: "Messages", icon: MessageSquare, full: true },
@@ -2972,6 +2974,7 @@ export default function CorbelDashboard({
   ownerName: ownerProp = "Mara Reyes",
   palette: paletteProp = "mono",
   theme: themeProp = "light",
+  initialView: initialViewProp = "dashboard",
   className = "",
 }: CorbelDashboardProps) {
   const reduce = useReducedMotion();
@@ -2986,7 +2989,7 @@ export default function CorbelDashboard({
   useEffect(() => { setOwnerName(ownerProp); }, [ownerProp]);
   const [storeName, setStoreName] = useState(storeProp);
   useEffect(() => { setStoreName(storeProp); }, [storeProp]);
-  const [view, setView] = useState<View>("dashboard");
+  const [view, setView] = useState<View>(initialViewProp);
   const [orders, setOrders] = useState<Order[]>(SEED_ORDERS);
   const [openOrder, setOpenOrder] = useState<string | null>(null);
   const [bell, setBell] = useState(false);

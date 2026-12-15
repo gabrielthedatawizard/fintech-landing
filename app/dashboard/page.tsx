@@ -9,7 +9,7 @@ export const metadata: Metadata = {
 export default function DashboardPage() {
   return (
     <main className="min-h-screen w-full">
-      <CorbelDashboard storeName="Nasaq Housewares" ownerName="Mara Reyes" palette="mono" />
+      <CorbelDashboard storeName="Nasaq Housewares" ownerName="Mara Reyes" palette="mono" initialView="products" />
     </main>
   );
 }
