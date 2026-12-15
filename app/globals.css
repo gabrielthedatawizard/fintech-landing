@@ -254,6 +254,7 @@ summary {
 
 .hero-copy {
   max-width: 570px;
+  animation: rise-in 140ms ease-out both;
 }
 
 .eyebrow {
@@ -308,10 +309,6 @@ summary {
   margin-block-start: 32px;
 }
 
-.directional-icon {
-  transform: scaleX(-1);
-}
-
 .hero-assurance {
   display: flex;
   align-items: center;
@@ -340,6 +337,7 @@ summary {
   min-height: 500px;
   place-items: center;
   isolation: isolate;
+  animation: rise-in 140ms ease-out both;
 }
 
 .visual-orbit {
@@ -609,7 +607,7 @@ summary {
 }
 
 .arrow-link:hover svg {
-  transform: translateX(-3px) scaleX(-1);
+  transform: translateX(3px);
 }
 
 .grid-section {
@@ -1131,8 +1129,8 @@ summary {
 .faq-item > p {
   max-width: 660px;
   margin-block: -4px 22px;
-  margin-inline-start: 44px;
-  margin-inline-end: 0;
+  margin-inline-start: 0;
+  margin-inline-end: 44px;
   color: var(--color-text-muted);
   font-size: 12px;
   line-height: 1.75;
@@ -2503,5 +2501,47 @@ summary {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@supports (animation-timeline: view()) {
+  .tool-card,
+  .principle-card,
+  .faq-item,
+  .plan-card,
+  .feature-copy,
+  .feature-visual,
+  .section-topline,
+  .section-heading {
+    animation: rise-in 140ms ease-out both;
+    animation-timeline: view();
+    animation-range: entry 0% entry 22%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-copy,
+  .hero-visual,
+  .tool-card,
+  .principle-card,
+  .faq-item,
+  .plan-card,
+  .feature-copy,
+  .feature-visual,
+  .section-topline,
+  .section-heading {
+    animation: none !important;
   }
 }
