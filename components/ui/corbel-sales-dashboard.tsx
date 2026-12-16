@@ -752,7 +752,7 @@ function KpiTile({ i, tone, label, tip, value, format, delta, points, more, onMo
 }) {
   return (
     <motion.article
-      className={`cb-tile cb-${tone} grid min-w-0 gap-3 px-5 pb-4 pt-[18px] max-sm:gap-2 max-sm:p-3.5`}
+      className={`cb-tile cb-${tone} @container grid min-w-0 gap-3 px-5 pb-4 pt-[18px] max-sm:gap-2 max-sm:p-3.5`}
       initial={{ opacity: 0, y: 14 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1], delay: 0.27 + i * 0.08 }}
@@ -766,7 +766,7 @@ function KpiTile({ i, tone, label, tip, value, format, delta, points, more, onMo
           </p>
           <p className="cb-faint flex flex-wrap items-center gap-1.5 text-[12.5px]"><Delta v={delta} points={points} /><span className="max-sm:hidden">vs last month</span></p>
         </div>
-        <div className="flex h-11 w-[84px] flex-none items-end justify-end max-sm:hidden" aria-hidden="true">{children}</div>
+        <div className="hidden h-11 w-[84px] flex-none items-end justify-end @[440px]:flex" aria-hidden="true">{children}</div>
       </div>
       <button type="button" onClick={onMore} className="cb-muted inline-flex w-full items-center gap-1.5 border-t border-dashed border-[var(--cb-line-2)] pt-2.5 text-left text-[12.5px] font-semibold underline decoration-[var(--cb-line-2)] underline-offset-[3px] hover:decoration-current max-sm:text-xs">
         {more}
@@ -1226,14 +1226,14 @@ function LiveMetricTile({ i, tone, label, tip, value, format, detail, onMore, mo
   i: number; tone: "sky" | "mint" | "lemon" | "coral"; label: string; tip: string; value: number; format: (n: number) => string; detail: ReactNode; onMore: () => void; more: string; art?: ReactNode;
 }) {
   return (
-    <motion.article className={`cb-tile cb-${tone} grid min-w-0 gap-3 px-5 pb-4 pt-[18px] max-sm:gap-2 max-sm:p-3.5`} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease: BACK, delay: 0.27 + i * 0.08 }} whileHover={{ y: -3, transition: { duration: 0.45, ease: BACK } }}>
+    <motion.article className={`cb-tile cb-${tone} @container grid min-w-0 gap-3 px-5 pb-4 pt-[18px] max-sm:gap-2 max-sm:p-3.5`} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease: BACK, delay: 0.27 + i * 0.08 }} whileHover={{ y: -3, transition: { duration: 0.45, ease: BACK } }}>
       <h2 className="cb-muted flex items-center gap-1.5 text-[12.5px] font-semibold">{label} <InfoDot text={tip} /></h2>
       <div className="flex items-end justify-between gap-3">
         <div className="grid min-w-0 gap-2">
-          <p className="whitespace-nowrap text-[26px] font-semibold leading-[1.1] tracking-[-0.025em] max-sm:text-[22px]"><Count value={value} format={format} duration={1.3} delay={0.45} /></p>
+          <p className="whitespace-nowrap text-[clamp(16px,5vw,22px)] font-semibold leading-[1.1] tracking-[-0.025em] sm:text-[26px]"><Count value={value} format={format} duration={1.3} delay={0.45} /></p>
           <p className="cb-faint flex min-h-[18px] flex-wrap items-center gap-1.5 text-[12.5px]">{detail}</p>
         </div>
-        {art && <div className="flex h-11 w-[84px] flex-none items-end justify-end max-sm:hidden" aria-hidden="true">{art}</div>}
+        {art && <div className="hidden h-11 w-[84px] flex-none items-end justify-end @[440px]:flex" aria-hidden="true">{art}</div>}
       </div>
       <button type="button" onClick={onMore} className="cb-muted inline-flex w-full items-center gap-1.5 border-t border-dashed border-[var(--cb-line-2)] pt-2.5 text-left text-[12.5px] font-semibold underline decoration-[var(--cb-line-2)] underline-offset-[3px] hover:decoration-current max-sm:text-xs">{more}</button>
     </motion.article>
@@ -1427,7 +1427,7 @@ function LiveOverviewView({ resource, orderResource = null, loading, days, onDay
       </motion.div>
       <LiveResourceNotice title="Business overview" resource={resource} loading={loading} onRetry={onRefresh} />
       {data && <div className="@container"><div className="grid grid-cols-12 gap-4 max-sm:gap-3">
-        <section aria-label="SokoX business figures" className="col-span-12 grid grid-cols-2 gap-4 max-sm:gap-2.5 @[760px]:grid-cols-4">
+        <section aria-label="SokoX business figures" className="col-span-12 grid grid-cols-2 gap-4 max-sm:gap-2.5 @[1040px]:grid-cols-4">
           <LiveMetricTile i={0} tone="sky" label={`${channelLabel(scope)} sales`} tip={`${channelLabel(scope)} sales in the selected period, as reported by SokoX.`} value={totals?.sales ?? 0} format={liveMoney} detail={data.compare ? <>vs previous period <bdi dir="ltr">{liveMoney(totals?.previousSales ?? 0)}</bdi></> : "Recorded sales in this period"} art={data.series.length > 0 ? <MiniBars values={data.series.slice(-5).map((point) => channelSales(point, scope))} delay={0.45} /> : undefined} more="See orders" onMore={() => onGo("orders")} />
           <LiveMetricTile i={1} tone="mint" label={scope === "store" ? "In-store transactions" : scope === "online" ? "Online orders" : "Sales and transactions"} tip={scope === "store" ? "In-store sales recorded in SokoX." : scope === "online" ? "Marketplace orders in the selected period." : "Online orders and in-store transactions recorded in SokoX."} value={totals?.orders ?? 0} format={num} detail={data.compare ? <>vs previous period <bdi dir="ltr">{num(totals?.previousOrders ?? 0)}</bdi></> : "In this period"} art={data.series.length > 0 ? <MiniBars values={data.series.slice(-5).map((point) => channelOrders(point, scope))} delay={0.5} /> : undefined} more="Open workspace" onMore={() => onGo("workspace")} />
           <LiveMetricTile i={2} tone="lemon" label="Low stock" tip="Products SokoX estimates may run out within seven days." value={data.stock.low} format={num} detail="SokoX stock-pace estimate" art={<MiniRing share={lowShare} delay={0.55} />} more="View inventory" onMore={() => onGo("products")} />
@@ -1532,7 +1532,7 @@ function DashboardView({ storeName, onGo, toast, liveMode = false, liveOverview 
 
       <div className="@container" role="tabpanel" aria-label={SCOPES.find((s) => s.id === scope)?.label}>
         <div className="grid grid-cols-12 gap-4 max-sm:gap-3">
-          <section aria-label="Key figures" className="col-span-12 grid grid-cols-2 gap-4 max-sm:gap-2.5 @[760px]:grid-cols-4">
+          <section aria-label="Key figures" className="col-span-12 grid grid-cols-2 gap-4 max-sm:gap-2.5 @[1040px]:grid-cols-4">
             <KpiTile i={0} tone="sky" label="Active sales" tip="Value of orders placed but not yet delivered." value={k.active} format={money} delta={k.activeD} more="See orders" onMore={() => onGo("orders")}>
               <MiniBars values={last3} delay={0.45} />
             </KpiTile>
@@ -2727,7 +2727,7 @@ const SUBS: Partial<Record<TabId, { id: View; label: string }[]>> = {
 const GROUP_OF: Partial<Record<View, TabId>> = { feedback: "customers", email: "messages", integrations: "automations" };
 const tabOf = (v: View): TabId | null => GROUP_OF[v] ?? (TABS.includes(v as TabId) ? (v as TabId) : null);
 /** Tabs shown before the More menu while the top bar is narrower than 1440px. */
-const TABS_NARROW = 4;
+const TABS_NARROW = 3;
 
 /** The phone's More sheet: the template's two navs, grouped pages indented under their tab. */
 const PHONE_MORE: { id: string; label: string; items: { id: View; sub?: boolean }[] }[] = [
