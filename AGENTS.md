@@ -77,9 +77,9 @@ motion style without updating this file.
 - Tone: calm, plain, sentence-case, clarity-first. Headlines promise calm
   and clarity ("Know what you have. Move what you make."), never hype,
   urgency, or inflated metrics.
-- The site is a self-contained preview: sample data, session-only edits, no
-  account/database/live connections. Keep that explicit in FAQs and never
-  imply real data, real exports of business data, or connected systems.
+- `/demo` is the self-contained preview: sample data and session-only edits.
+  `/dashboard` uses the signed-in merchant's existing SokoX business data.
+  Keep the distinction clear and never present demo figures as live data.
 - Marketing visuals are mock UI built in the DOM with the same tokens and
   components as the product — never screenshots or stock UI imagery.
   Photography (Unsplash, credited in `public/images/credits.md`) is used for
@@ -87,8 +87,10 @@ motion style without updating this file.
 
 ## Data behaviour (dashboard)
 
-- All figures are pinned to a single day (2026, October) so every number and
-  date agrees. Keep derived values computed from the same seed constants.
-- State is session-only (`useState`), exports and toasts confirm actions but
-  nothing persists. Preserve validation, dirty-save-bar, Escape/outside-click
-  dismissal, and focus restoration patterns already in the component.
+- `/demo` figures are pinned to a single day (2026, October) so every number
+  and date agrees. Keep derived values computed from the same seed constants.
+- `/dashboard` reads inventory, sales and marketplace orders through the
+  existing SokoX Supabase project and row-level security. Stock receipts use
+  the existing owner-checked function. Never use sample data as a fallback.
+- Preserve validation, Escape/outside-click dismissal, and focus restoration
+  patterns already in the component.

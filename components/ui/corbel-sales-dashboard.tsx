@@ -64,6 +64,7 @@ import {
   Zap,
   type LucideIcon,
 } from "lucide-react";
+import type { BusinessOrder, BusinessOverview, InventoryRow, Resource, WorkspaceSnapshot } from "@/lib/sokox-business";
 
 /* =========================================================================
    Corbel: a sales dashboard for a shop that sells online and in store.
@@ -90,6 +91,20 @@ export interface CorbelDashboardProps {
   /** Start the shell on the shop's inventory view when used as an inventory workspace. */
   initialView?: "dashboard" | "products";
   className?: string;
+  /** Keep the Corbel UI while replacing its sample data with SokoX records. */
+  mode?: "demo" | "live";
+  liveSnapshot?: WorkspaceSnapshot | null;
+  liveLoading?: boolean;
+  liveDays?: number;
+  onLiveDaysChange?: (days: number) => void;
+  onLiveRefresh?: () => void;
+  onReceiveStock?: (row: InventoryRow, quantity: number) => Promise<void>;
+  receivingStockKey?: string | null;
+  liveRole?: "owner" | "staff";
+  headerSlot?: ReactNode;
+  gateContent?: ReactNode;
+  gateTitle?: string;
+  liveNotice?: string;
 }
 
 /* ── motion vocabulary: things arrive fast and settle long ─────────────── */
@@ -1190,9 +1205,125 @@ function Donut({ scope }: { scope: Scope }) {
   );
 }
 
-function DashboardView({ storeName, onGo, toast }: { storeName: string; onGo: (v: View) => void; toast: (t: string) => void }) {
+const TZS = new Intl.NumberFormat("en-TZ", { style: "currency", currency: "TZS", maximumFractionDigits: 0 });
+const liveMoney = (value: number) => TZS.format(value);
+const statusText = (value: string) => value.replace(/[_-]+/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
+const liveDate = (value: string, options: Intl.DateTimeFormatOptions = { day: "numeric", month: "short" }) => {
+  const date = new Date(`${value.slice(0, 10)}T12:00:00`);
+  return Number.isNaN(date.getTime()) ? value : new Intl.DateTimeFormat("en-TZ", { timeZone: "Africa/Dar_es_Salaam", ...options }).format(date);
+};
+
+function LiveStatus({ value }: { value: string }) {
+  const key = value.toLowerCase().replace(/[_\s-]+/g, "");
+  const color = /cancel|refund|fail/.test(key) ? "var(--cb-down)" : /deliver|complete|fulfill/.test(key) ? "var(--cb-up)" : /pending|await|confirm/.test(key) ? "var(--cb-warn)" : "var(--cb-primary)";
+  return <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-[12.5px] font-medium"><span className="h-2 w-2 rounded-full" style={{ background: color }} aria-hidden="true" />{statusText(value)}</span>;
+}
+
+function LiveMetricTile({ i, tone, label, tip, value, format, detail, onMore, more, art }: {
+  i: number; tone: "sky" | "mint" | "lemon" | "coral"; label: string; tip: string; value: number; format: (n: number) => string; detail: ReactNode; onMore: () => void; more: string; art?: ReactNode;
+}) {
+  return (
+    <motion.article className={`cb-tile cb-${tone} grid min-w-0 gap-3 px-5 pb-4 pt-[18px] max-sm:gap-2 max-sm:p-3.5`} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease: BACK, delay: 0.27 + i * 0.08 }} whileHover={{ y: -3, transition: { duration: 0.45, ease: BACK } }}>
+      <h2 className="cb-muted flex items-center gap-1.5 text-[12.5px] font-semibold">{label} <InfoDot text={tip} /></h2>
+      <div className="flex items-end justify-between gap-3">
+        <div className="grid min-w-0 gap-2">
+          <p className="whitespace-nowrap text-[26px] font-semibold leading-[1.1] tracking-[-0.025em] max-sm:text-[22px]"><Count value={value} format={format} duration={1.3} delay={0.45} /></p>
+          <p className="cb-faint flex min-h-[18px] flex-wrap items-center gap-1.5 text-[12.5px]">{detail}</p>
+        </div>
+        {art && <div className="flex h-11 w-[84px] flex-none items-end justify-end max-sm:hidden" aria-hidden="true">{art}</div>}
+      </div>
+      <button type="button" onClick={onMore} className="cb-muted inline-flex w-full items-center gap-1.5 border-t border-dashed border-[var(--cb-line-2)] pt-2.5 text-left text-[12.5px] font-semibold underline decoration-[var(--cb-line-2)] underline-offset-[3px] hover:decoration-current max-sm:text-xs">{more}</button>
+    </motion.article>
+  );
+}
+
+function LiveResourceNotice({ title, resource, loading, onRetry }: { title: string; resource: Resource<unknown> | null; loading: boolean; onRetry?: () => void }) {
+  if (loading && !resource?.data) return <div className="cb-pane cb-muted p-5" role="status">Loading {title.toLowerCase()} from SokoX…</div>;
+  if (resource?.error) return <div className="cb-pane grid gap-2 p-5" role="alert"><b>{title} could not be loaded.</b><span className="cb-muted text-[13px]">No sample figures are shown for this workspace.</span>{onRetry && <button type="button" className="cb-btn cb-btn-ink justify-self-start" onClick={onRetry}>Retry</button>}</div>;
+  if (!resource?.data) return <div className="cb-pane cb-muted p-5" role="status">No {title.toLowerCase()} data is available from SokoX.</div>;
+  return null;
+}
+
+function LiveSalesChart({ data }: { data: BusinessOverview }) {
+  const points = data.series;
+  const max = Math.max(1, ...points.map((point) => point.sales));
+  const coordinates = points.map((point, index) => [points.length < 2 ? 50 : 4 + (index / (points.length - 1)) * 92, 38 - (point.sales / max) * 31] as const);
+  const line = coordinates.map(([x, y], index) => `${index ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`).join(" ");
+  const area = points.length ? `${line} L${coordinates[coordinates.length - 1]?.[0] ?? 96} 42 L${coordinates[0]?.[0] ?? 4} 42 Z` : "";
+  return (
+    <div className="grid gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="m-0 text-[15px] font-semibold">Marketplace sales</h3><p className="cb-faint mt-1 text-xs">Paid marketplace sales by day, from SokoX.</p></div><b className="text-sm">{liveMoney(data.sales)}</b></div>
+      {points.length ? <svg viewBox="0 0 100 46" preserveAspectRatio="none" className="h-[190px] w-full overflow-visible" role="img" aria-label={`${points.length} daily marketplace sales values`}>
+        {[10, 20, 30, 40].map((y) => <line key={y} x1="2" x2="98" y1={y} y2={y} stroke="var(--cb-line)" strokeDasharray="1.5 2.5" />)}
+        <path d={area} fill="var(--cb-primary-soft)" opacity=".7" />
+        <path d={line} fill="none" stroke="var(--cb-primary)" strokeWidth=".8" vectorEffect="non-scaling-stroke" strokeLinecap="round" strokeLinejoin="round" />
+        {coordinates.map(([x, y], index) => <circle key={points[index]?.day} cx={x} cy={y} r=".9" fill="var(--cb-primary)" />)}
+      </svg> : <div className="cb-well grid h-[190px] place-items-center rounded-[16px] text-sm cb-muted">No paid marketplace sales in this period.</div>}
+      {points.length > 0 && <div className="cb-faint flex justify-between text-[11px]"><span>{liveDate(points[0]?.day ?? data.from)}</span><span>{liveDate(points[points.length - 1]?.day ?? data.to)}</span></div>}
+    </div>
+  );
+}
+
+function LiveOverviewView({ resource, loading, days, onDaysChange, onRefresh, onGo }: {
+  resource: Resource<BusinessOverview> | null; loading: boolean; days: number; onDaysChange: (days: number) => void; onRefresh?: () => void; onGo: (view: View) => void;
+}) {
+  const data = resource?.data;
+  const periodItems = [7, 30, 90].map((value) => ({ id: String(value), label: `${value} days` }));
+  const lowShare = data?.stock.products ? Math.min(1, data.stock.low / data.stock.products) : 0;
+  const outShare = data?.stock.products ? Math.min(1, data.stock.out / data.stock.products) : 0;
+  return (
+    <div className="flex flex-col gap-4">
+      <motion.div className="flex flex-wrap items-center justify-between gap-2.5" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, delay: 0.12 }}>
+        <Segmented label="Sales period" items={periodItems} value={String(days)} onChange={(value) => onDaysChange(Number(value))} />
+        {data && <p className="cb-faint text-[12.5px]"><bdi dir="ltr">{liveDate(data.from)}</bdi> – <bdi dir="ltr">{liveDate(data.to, { day: "numeric", month: "short", year: "numeric" })}</bdi> · Tanzania time</p>}
+        <div className="flex gap-2"><button type="button" className="cb-btn" onClick={() => onGo("orders")}><ShoppingCart size={15} aria-hidden="true" />Open orders</button>{onRefresh && <button type="button" className="cb-btn cb-btn-ink" onClick={onRefresh}>Refresh data</button>}</div>
+      </motion.div>
+      <LiveResourceNotice title="Business overview" resource={resource} loading={loading} onRetry={onRefresh} />
+      {data && <div className="@container"><div className="grid grid-cols-12 gap-4 max-sm:gap-3">
+        <section aria-label="SokoX business figures" className="col-span-12 grid grid-cols-2 gap-4 max-sm:gap-2.5 @[760px]:grid-cols-4">
+          <LiveMetricTile i={0} tone="sky" label="Marketplace sales" tip="Paid marketplace sales in the selected period, as reported by SokoX." value={data.sales} format={liveMoney} detail={data.compare ? <>vs previous period <bdi dir="ltr">{liveMoney(data.previousSales)}</bdi></> : "Paid sales in this period"} art={data.series.length > 0 ? <MiniBars values={data.series.slice(-5).map((point) => point.sales)} delay={0.45} /> : undefined} more="See orders" onMore={() => onGo("orders")} />
+          <LiveMetricTile i={1} tone="mint" label="Marketplace orders" tip="Marketplace orders in the selected period." value={data.orders} format={num} detail={data.compare ? <>vs previous period <bdi dir="ltr">{num(data.previousOrders)}</bdi></> : "Orders in this period"} art={data.series.length > 0 ? <MiniBars values={data.series.slice(-5).map((point) => point.orders)} delay={0.5} /> : undefined} more="Open orders" onMore={() => onGo("orders")} />
+          <LiveMetricTile i={2} tone="lemon" label="Low stock" tip="Products SokoX estimates may run out within seven days." value={data.stock.low} format={num} detail="SokoX stock-pace estimate" art={<MiniRing share={lowShare} delay={0.55} />} more="View inventory" onMore={() => onGo("products")} />
+          <LiveMetricTile i={3} tone="coral" label="Out of stock" tip="Products currently recorded at zero stock in SokoX." value={data.stock.out} format={num} detail="Current SokoX quantities" art={<MiniRing share={outShare} delay={0.6} />} more="View inventory" onMore={() => onGo("products")} />
+        </section>
+        <Land i={1} className="cb-ocean col-span-12 flex flex-col p-5 max-sm:p-4 @[700px]:grid @[700px]:grid-cols-2 @[700px]:items-center @[700px]:gap-x-6 @[1100px]:col-span-4 @[1100px]:flex" label="Inventory health">
+          <header className="mb-3.5 flex min-h-8 items-center @[700px]:col-span-2"><h2 className="flex items-center gap-1.5 text-[15px] font-semibold">Inventory health <InfoDot text="Stock totals and stock-pace estimates returned by SokoX." /></h2></header>
+          <div className="cb-well grid min-h-[170px] content-center justify-items-center gap-2 rounded-[16px] p-4 text-center @[700px]:min-h-[190px] @[1100px]:min-h-[152px]">
+            <b className="text-[34px] font-semibold leading-none tracking-[-0.035em]"><Count value={data.stock.products} format={num} duration={1.1} delay={0.45} /></b>
+            <small className="cb-faint text-xs">products tracked</small>
+          </div>
+          <ul className="m-0 grid list-none gap-2.5 p-0 @[700px]:content-center">
+            {[{ label: "Low stock", count: data.stock.low, hue: "var(--cb-warn)" }, { label: "Out of stock", count: data.stock.out, hue: "var(--cb-down)" }].map((item) => <li key={item.label} className="cb-well flex items-center justify-between gap-3 rounded-[12px] px-3.5 py-3"><span className="flex items-center gap-2 text-[12.5px] font-medium"><i className="h-2 w-2 rounded-full" style={{ background: item.hue }} aria-hidden="true" />{item.label}</span><b className="text-[15px] font-semibold"><bdi dir="ltr">{num(item.count)}</bdi></b></li>)}
+            <li><button type="button" onClick={() => onGo("products")} className="cb-btn cb-btn-ink w-full">Open inventory</button></li>
+          </ul>
+        </Land>
+        <Land i={2} className="cb-pane col-span-12 p-5 max-sm:p-4 @[1100px]:col-span-8" label="Marketplace sales over time"><LiveSalesChart data={data} /></Land>
+        <Land i={3} className="cb-pane col-span-12 p-5 max-sm:p-4 @[1100px]:col-span-7" label="Top marketplace products">
+          <h2 className="m-0 text-[15px] font-semibold">Products selling most</h2><p className="cb-faint mt-1 text-[12px]">Based on paid marketplace orders in this period.</p>
+          {data.topProducts.length ? <ol className="m-0 mt-2 grid list-none p-0">{data.topProducts.slice(0, 5).map((item, index) => <li key={`${item.productId ?? item.name}-${index}`} className="flex items-center justify-between gap-3 border-b border-[var(--cb-line)] py-3 last:border-0"><span className="min-w-0 truncate"><bdi dir="ltr" className="cb-faint me-2">{index + 1}.</bdi>{item.name ?? "Removed product"}</span><span className="cb-muted shrink-0 text-xs"><bdi dir="ltr">{num(item.qty)}</bdi> sold</span></li>)}</ol> : <p className="cb-well mt-4 rounded-[14px] p-3.5 text-[13px]">No product sales are available in this period.</p>}
+        </Land>
+        <Land i={4} className="cb-pane col-span-12 p-5 max-sm:p-4 @[1100px]:col-span-5" label="Recorded in-shop sales and buyers">
+          <h2 className="m-0 text-[15px] font-semibold">Business context</h2><p className="cb-faint mt-1 text-[12px]">Values returned by SokoX for the selected period.</p>
+          <div className="mt-4 grid grid-cols-2 gap-3"><div className="cb-well rounded-[15px] p-3.5"><small className="cb-faint">Recorded in-shop sales</small><p className="mt-1 text-xl font-semibold">{liveMoney(data.inShopSales)}</p><small className="cb-faint"><bdi dir="ltr">{num(data.inShopCount)}</bdi> sales</small></div><div className="cb-well rounded-[15px] p-3.5"><small className="cb-faint">Buyers</small><p className="mt-1 text-xl font-semibold"><bdi dir="ltr">{num(data.buyers)}</bdi></p><small className="cb-faint"><bdi dir="ltr">{num(data.returning)}</bdi> returning</small></div><div className="cb-well col-span-2 rounded-[15px] p-3.5"><small className="cb-faint">Paid orders waiting for confirmation</small><p className="mt-1 text-xl font-semibold"><bdi dir="ltr">{num(data.ordersToConfirm)}</bdi></p></div></div>
+        </Land>
+      </div></div>}
+    </div>
+  );
+}
+function DashboardView({ storeName, onGo, toast, liveMode = false, liveOverview = null, liveLoading = false, liveDays = 30, onLiveDaysChange = () => {}, onRefresh }: {
+  storeName: string;
+  onGo: (v: View) => void;
+  toast: (t: string) => void;
+  liveMode?: boolean;
+  liveOverview?: Resource<BusinessOverview> | null;
+  liveLoading?: boolean;
+  liveDays?: number;
+  onLiveDaysChange?: (days: number) => void;
+  onRefresh?: () => void;
+}) {
   const [scope, setScope] = useState<Scope>("all");
   const [exported, setExported] = useState(false);
+  if (liveMode) return <LiveOverviewView resource={liveOverview} loading={liveLoading} days={liveDays} onDaysChange={onLiveDaysChange} onRefresh={onRefresh} onGo={onGo} />;
   const k = KPI[scope];
   const r = revenue(scope, "cur");
   const rev = (r[MONTH] ?? 0) * 1000, prevRev = (r[MONTH - 1] ?? 1) * 1000;
@@ -1294,6 +1425,47 @@ const ORDER_TABS: { id: OrderTab; label: string }[] = [
   { id: "all", label: "All" }, { id: "pending", label: "Pending" }, { id: "paid", label: "Paid" },
   { id: "packed", label: "Packed" }, { id: "shipped", label: "Shipped" }, { id: "delivered", label: "Delivered" },
 ];
+
+function LiveOrderDetails({ order, onClose }: { order: BusinessOrder | null; onClose: () => void }) {
+  return <Sheet open={!!order} onClose={onClose} title={order ? `Order ${order.id}` : "Order"} footer={order ? <button type="button" className="cb-btn cb-btn-ink" onClick={onClose}>Done</button> : undefined}>
+    {order && <>
+      <div className="cb-faint flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px]"><LiveStatus value={order.status} /><span>Placed {liveDate(order.createdAt, { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" })}</span><span className="inline-flex items-center gap-1.5"><Globe size={14} aria-hidden="true" />Marketplace</span></div>
+      <section className="grid gap-3 border-t border-[var(--cb-line)] pt-[18px]" aria-label="Order items"><h3 className="text-[15px] font-semibold">Items</h3>{order.items.length ? <ul className="m-0 grid list-none gap-3 p-0">{order.items.map((item, index) => <li key={`${item.name}-${index}`} className="flex items-center gap-3"><span className="cb-thumb grid h-10 w-10 place-items-center rounded-xl text-[13px]" aria-hidden="true">{initialsOf(item.name)}</span><span className="min-w-0 flex-1"><b className="block truncate font-semibold">{item.name}</b><small className="cb-faint text-xs"><bdi dir="ltr">{num(item.quantity)}</bdi> × {liveMoney(item.unitPrice)}</small></span><b className="font-semibold">{liveMoney(item.quantity * item.unitPrice)}</b></li>)}</ul> : <p className="cb-muted text-[13px]">Line items are not available for this order.</p>}<dl className="m-0 grid gap-1.5 border-t border-dashed border-[var(--cb-line-2)] pt-2 text-[13.5px]"><div className="cb-muted flex justify-between"><dt>Customer</dt><dd className="m-0">{order.customerName ?? "SokoX customer"}</dd></div><div className="cb-muted flex justify-between"><dt>Payment status</dt><dd className="m-0">{statusText(order.paymentStatus)}</dd></div><div className="flex justify-between pt-1 text-[15px] font-semibold"><dt>Order total</dt><dd className="m-0">{liveMoney(order.total)}</dd></div></dl></section>
+    </>}
+  </Sheet>;
+}
+
+function LiveOrdersView({ resource, loading, overview, onRetry }: { resource: Resource<BusinessOrder[]> | null; loading: boolean; overview?: BusinessOverview | null; onRetry?: () => void }) {
+  const [status, setStatus] = useState("all");
+  const [query, setQuery] = useState("");
+  const [selected, setSelected] = useState<BusinessOrder | null>(null);
+  const orders = resource?.data ?? [];
+  const statuses = [...new Set(orders.map((order) => order.status))].sort();
+  const statusTabs = [{ id: "all", label: "All" }, ...statuses.map((value) => ({ id: value, label: statusText(value) }))];
+  const shown = orders.filter((order) => {
+    const text = `${order.id} ${order.customerName ?? ""} ${order.status} ${order.paymentStatus}`.toLowerCase();
+    return (status === "all" || order.status === status) && (!query.trim() || text.includes(query.trim().toLowerCase()));
+  });
+  const pendingPayments = orders.filter((order) => !["paid", "complete", "completed", "refunded"].includes(order.paymentStatus.toLowerCase())).length;
+  const recentValue = orders.reduce((sum, order) => sum + order.total, 0);
+  return <div className="flex flex-col gap-4">
+    <LiveResourceNotice title="Marketplace orders" resource={resource} loading={loading} onRetry={onRetry} />
+    {resource?.data && <>
+      <section aria-label="Marketplace order summary" className="grid grid-cols-2 gap-3.5 xl:grid-cols-4">{[
+        { label: "Orders loaded", value: num(orders.length), note: "Latest records from SokoX" },
+        { label: "Awaiting confirmation", value: overview ? num(overview.ordersToConfirm) : "—", note: "From the SokoX sales summary" },
+        { label: "Payment not marked paid", value: num(pendingPayments), note: "Among the loaded orders" },
+        { label: "Recent order value", value: liveMoney(recentValue), note: `Latest ${orders.length} orders shown` },
+      ].map((stat, i) => <Land key={stat.label} i={i} className="cb-pane grid min-w-0 content-start gap-1.5 rounded-[22px] px-5 py-[18px] max-sm:p-4" label={stat.label}><p className="cb-muted text-[12.5px] font-semibold">{stat.label}</p><p className="truncate text-[25px] font-semibold leading-[1.1] tracking-[-0.025em] max-sm:text-[21px]">{stat.value}</p><p className="cb-faint truncate text-[12.5px]">{stat.note}</p></Land>)}</section>
+      <section className="cb-pane grid gap-3 rounded-[22px] p-4 sm:p-5" aria-label="SokoX marketplace orders">
+        <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="m-0 text-[17px] font-semibold">Marketplace orders</h2><p className="cb-faint mt-1 text-[12.5px]">Latest {orders.length} orders available to this business.</p></div><label className="relative min-w-0 flex-[1_1_220px] sm:max-w-[300px]"><span className="sr-only">Search orders</span><Search size={16} className="cb-faint pointer-events-none absolute left-[13px] top-1/2 -translate-y-1/2" aria-hidden="true" /><input className="cb-input rounded-full pl-9 max-md:text-base" placeholder="Search order, customer, or status" value={query} onChange={(event) => setQuery(event.target.value)} /></label></div>
+        <div className="cb-noscroll -m-[3px] overflow-x-auto p-[3px]"><Segmented tabs label="Order status" items={statusTabs} value={status} onChange={setStatus} /></div>
+        <div className="cb-scroll overflow-x-auto rounded-[17px] shadow-[inset_0_0_0_1px_var(--cb-line)]"><table className="w-full min-w-[760px] border-collapse text-[13px]"><thead><tr className="cb-muted bg-[var(--cb-surface-2)] text-left text-xs"><th scope="col" className="border-b border-[var(--cb-line)] px-4 py-3 font-semibold">Order</th><th scope="col" className="border-b border-[var(--cb-line)] px-3 py-3 font-semibold">Customer</th><th scope="col" className="border-b border-[var(--cb-line)] px-3 py-3 font-semibold">Placed</th><th scope="col" className="border-b border-[var(--cb-line)] px-3 py-3 font-semibold">Payment</th><th scope="col" className="border-b border-[var(--cb-line)] px-3 py-3 font-semibold">Status</th><th scope="col" className="border-b border-[var(--cb-line)] px-4 py-3 text-right font-semibold">Total</th></tr></thead><tbody>{shown.map((order, index) => <motion.tr key={order.id} tabIndex={0} onClick={() => setSelected(order)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setSelected(order); } }} className="cb-row cursor-pointer border-b border-[var(--cb-line)] last:border-b-0 focus-visible:outline-offset-[-2px]" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.28, delay: Math.min(index, 8) * 0.025 }}><td className="h-[52px] whitespace-nowrap px-4 py-1.5 font-semibold"><bdi dir="ltr">{order.id}</bdi></td><td className="whitespace-nowrap px-3.5 py-1.5"><span className="flex items-center gap-2.5"><Avatar m={{ initials: initialsOf(order.customerName ?? "SokoX customer"), name: order.customerName ?? "SokoX customer", hue: 206 }} size={28} /><span><b className="block font-semibold">{order.customerName ?? "SokoX customer"}</b><small className="cb-faint">Marketplace</small></span></span></td><td className="cb-muted whitespace-nowrap px-3.5 py-1.5 max-md:hidden">{liveDate(order.createdAt, { day: "numeric", month: "short", year: "numeric" })}</td><td className="whitespace-nowrap px-3.5 py-1.5 max-lg:hidden">{statusText(order.paymentStatus)}</td><td className="whitespace-nowrap px-3.5 py-1.5"><LiveStatus value={order.status} /></td><td className="whitespace-nowrap px-4 py-1.5 text-right font-semibold">{liveMoney(order.total)}</td></motion.tr>)}</tbody></table>{!shown.length && <div className="cb-muted grid place-items-center gap-1.5 px-4 py-14 text-center"><b className="font-semibold text-[var(--cb-text)]">{orders.length ? "No matching orders" : "No marketplace orders yet"}</b><span>{orders.length ? "Try another status or search term." : "Orders linked to this SokoX business will appear here."}</span></div>}</div>
+      </section>
+      <LiveOrderDetails order={selected} onClose={() => setSelected(null)} />
+    </>}
+  </div>;
+}
 
 function StatusDot({ s }: { s: OrderStatus }) {
   return (
@@ -1457,7 +1629,89 @@ const INVENTORY_FILTERS: { id: InventoryFilter; label: string }[] = [
   { id: "out", label: "Out of stock" },
 ];
 
-function InventoryView({ toast }: { toast: (text: string) => void }) {
+function liveInventoryStatus(row: InventoryRow): { key: "low" | "out" | "normal" | "untracked" | "unknown"; label: string } {
+  if (row.onHand === null) return { key: "untracked", label: row.kind === "service" ? "Service" : "Made to order" };
+  if (row.onHand <= 0) return { key: "out", label: "Out of stock" };
+  if (row.daysToStockout !== null && row.daysToStockout <= 7) return { key: "low", label: "Low stock" };
+  if (!row.stockAnalysisAvailable) return { key: "unknown", label: "Stock pace unavailable" };
+  return { key: "normal", label: "In stock" };
+}
+
+function LiveInventoryView({ resource, loading, owner, onRetry, onReceive, receivingKey }: {
+  resource: Resource<InventoryRow[]> | null;
+  loading: boolean;
+  owner: boolean;
+  onRetry?: () => void;
+  onReceive?: (row: InventoryRow, quantity: number) => Promise<void>;
+  receivingKey?: string | null;
+}) {
+  const [filter, setFilter] = useState<InventoryFilter>("all");
+  const [query, setQuery] = useState("");
+  const [receiving, setReceiving] = useState<InventoryRow | null>(null);
+  const [quantity, setQuantity] = useState("1");
+  const rows = resource?.data ?? [];
+  const products = new Set(rows.map((row) => row.productId)).size;
+  const units = rows.reduce((sum, row) => sum + (row.onHand ?? 0), 0);
+  const low = new Set(rows.filter((row) => liveInventoryStatus(row).key === "low").map((row) => row.productId)).size;
+  const out = new Set(rows.filter((row) => liveInventoryStatus(row).key === "out").map((row) => row.productId)).size;
+  const counts: Partial<Record<InventoryFilter, number>> = { all: rows.length, low, out };
+  const shown = rows.filter((row) => {
+    const status = liveInventoryStatus(row).key;
+    const text = `${row.name} ${row.sku ?? ""} ${row.optionLabel ?? ""}`.toLowerCase();
+    return (filter === "all" || (filter === "low" && status === "low") || (filter === "out" && status === "out")) && (!query.trim() || text.includes(query.trim().toLowerCase()));
+  });
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const amount = Number.parseInt(quantity, 10);
+    if (!receiving || !Number.isInteger(amount) || amount < 1 || amount > 999999 || !onReceive) return;
+    await onReceive(receiving, amount);
+    setReceiving(null);
+    setQuantity("1");
+  };
+  return (
+    <div className="flex flex-col gap-4">
+      <LiveResourceNotice title="Inventory" resource={resource} loading={loading} onRetry={onRetry} />
+      {resource?.data && <>
+        <section aria-label="Inventory summary" className="grid grid-cols-2 gap-3.5 xl:grid-cols-4">
+          {[
+            { label: "Products", value: products, note: "In this SokoX business" },
+            { label: "Units on hand", value: units, note: "Across tracked products and variants" },
+            { label: "Low stock", value: low, note: "SokoX pace estimate: 7 days or less" },
+            { label: "Out of stock", value: out, note: "Current SokoX quantity is zero" },
+          ].map((stat, i) => <Land key={stat.label} i={i} className="cb-pane grid min-w-0 content-start gap-1.5 rounded-[22px] px-5 py-[18px] max-sm:p-4" label={stat.label}><p className="cb-muted text-[12.5px] font-semibold">{stat.label}</p><p className="text-[26px] font-semibold leading-[1.1] tracking-[-0.025em] max-sm:text-[22px]"><Count value={stat.value} format={num} duration={0.65} /></p><p className="cb-faint truncate text-[12.5px]">{stat.note}</p></Land>)}
+        </section>
+        <section className="cb-pane grid gap-3 rounded-[22px] p-4 sm:p-5" aria-label="SokoX product inventory">
+          <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="m-0 text-[17px] font-semibold">Product inventory</h2><p className="cb-faint mt-1 text-[12.5px]">Products and stock quantities linked to this SokoX business.</p></div><div className="flex flex-wrap items-center gap-2"><label className="relative min-w-0 flex-[1_1_220px] sm:max-w-[350px]"><span className="sr-only">Search products</span><Search size={16} className="cb-faint pointer-events-none absolute left-[13px] top-1/2 -translate-y-1/2" aria-hidden="true" /><input className="cb-input rounded-full pl-9 max-md:text-base" placeholder="Search by name, SKU, or variant" value={query} onChange={(event) => setQuery(event.target.value)} /></label></div></div>
+          <div className="cb-noscroll -m-[3px] overflow-x-auto p-[3px]"><Segmented<InventoryFilter> tabs label="Inventory status" items={INVENTORY_FILTERS} value={filter} onChange={setFilter} counts={counts} /></div>
+          {rows.some((row) => !row.stockAnalysisAvailable && row.onHand !== null) && <p className="cb-well m-0 rounded-[14px] p-3 text-[12px] cb-muted">SokoX returned current quantities, but stock-pace estimates are unavailable.</p>}
+          <div className="cb-scroll overflow-x-auto rounded-[17px] shadow-[inset_0_0_0_1px_var(--cb-line)]"><table className="w-full min-w-[780px] border-collapse text-[13px]"><thead><tr className="cb-muted bg-[var(--cb-surface-2)] text-left text-xs"><th scope="col" className="border-b border-[var(--cb-line)] px-4 py-3 font-semibold">Product</th><th scope="col" className="border-b border-[var(--cb-line)] px-3 py-3 font-semibold">SKU</th><th scope="col" className="border-b border-[var(--cb-line)] px-3 py-3 font-semibold">Status</th><th scope="col" className="border-b border-[var(--cb-line)] px-3 py-3 text-right font-semibold">On hand</th><th scope="col" className="border-b border-[var(--cb-line)] px-3 py-3 text-right font-semibold">Selling price</th><th scope="col" className="border-b border-[var(--cb-line)] px-4 py-3 text-right font-semibold">Action</th></tr></thead><tbody>
+            {shown.map((row, index) => { const status = liveInventoryStatus(row); const color = status.key === "out" ? "var(--cb-down)" : status.key === "low" ? "var(--cb-warn)" : status.key === "normal" ? "var(--cb-up)" : "var(--cb-faint)"; const bg = status.key === "out" ? "var(--cb-down-soft)" : status.key === "low" ? "var(--cb-warn-soft)" : status.key === "normal" ? "var(--cb-up-soft)" : "var(--cb-well)"; return <motion.tr key={row.key} className="cb-row border-b border-[var(--cb-line)] last:border-b-0" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.28, delay: Math.min(index, 8) * 0.025 }}>
+              <td className="px-4 py-2.5"><span className="flex items-center gap-2.5">{row.imageUrl ? <Image src={row.imageUrl} alt="" width={44} height={44} unoptimized className="h-11 w-11 flex-none rounded-[12px] object-cover" /> : <span className="cb-well grid h-11 w-11 flex-none place-items-center rounded-[12px] text-sm font-semibold">{row.name.slice(0, 1).toUpperCase()}</span>}<span className="min-w-0"><strong className="block max-w-[230px] truncate font-semibold">{row.name}</strong>{row.optionLabel && <small className="cb-faint text-[11px]">{row.optionLabel}</small>}{!row.active && <small className="cb-faint ms-2 text-[11px]">Not listed</small>}</span></span></td>
+              <td className="cb-muted whitespace-nowrap px-3 py-2.5 font-mono text-[11px]">{row.sku ?? "—"}</td><td className="whitespace-nowrap px-3 py-2.5"><span className="inline-flex rounded-full px-2.5 py-1 text-[11px] font-semibold" style={{ color, background: bg }}>{status.label}</span></td><td className="whitespace-nowrap px-3 py-2.5 text-right font-semibold tabular-nums">{row.onHand === null ? "—" : num(row.onHand)}{row.unit ? ` ${row.unit}` : ""}</td><td className="whitespace-nowrap px-3 py-2.5 text-right font-semibold tabular-nums">{liveMoney(row.price)}</td><td className="px-4 py-2.5 text-right">{owner && row.onHand !== null ? receiving?.key === row.key ? <form className="flex items-center justify-end gap-1.5" onSubmit={(event) => void submit(event)}><label className="sr-only" htmlFor={`live-receive-${row.key}`}>Quantity received for {row.name}</label><input id={`live-receive-${row.key}`} className="cb-input w-[92px]" type="number" min="1" max="999999" step="1" value={quantity} onChange={(event) => setQuantity(event.target.value)} /><button type="submit" className="cb-btn cb-btn-sm cb-btn-ink" disabled={receivingKey === row.key}>{receivingKey === row.key ? "Saving" : "Save"}</button><button type="button" className="cb-btn cb-btn-sm cb-btn-ghost" onClick={() => setReceiving(null)}>Cancel</button></form> : <button type="button" className="cb-btn cb-btn-sm" onClick={() => { setReceiving(row); setQuantity("1"); }}>Receive stock</button> : !owner && row.onHand !== null ? <span className="cb-faint text-xs">Owner access required</span> : null}</td>
+            </motion.tr>; })}
+          </tbody></table>{!shown.length && <div className="cb-muted grid place-items-center gap-1.5 px-4 py-14 text-center"><b className="font-semibold text-[var(--cb-text)]">{rows.length ? "No matching products" : "No products linked to this business"}</b><span>{rows.length ? "Try another stock filter or search term." : "Products added in SokoX will appear here."}</span></div>}</div>
+          <p className="cb-faint m-0 text-[11px]">Inventory is read from SokoX. Stock receipts are saved through SokoX's owner-checked function.</p>
+        </section>
+      </>}
+    </div>
+  );
+}
+
+function InventoryView({ toast, liveMode = false, liveResource = null, liveLoading = false, liveOwner = false, onLiveRetry, onReceive, receivingKey }: {
+  toast: (text: string) => void;
+  liveMode?: boolean;
+  liveResource?: Resource<InventoryRow[]> | null;
+  liveLoading?: boolean;
+  liveOwner?: boolean;
+  onLiveRetry?: () => void;
+  onReceive?: (row: InventoryRow, quantity: number) => Promise<void>;
+  receivingKey?: string | null;
+}) {
+  if (liveMode) return <LiveInventoryView resource={liveResource} loading={liveLoading} owner={liveOwner} onRetry={onLiveRetry} onReceive={onReceive} receivingKey={receivingKey} />;
+  return <DemoInventoryView toast={toast} />;
+}
+
+function DemoInventoryView({ toast }: { toast: (text: string) => void }) {
   const [items, setItems] = useState<InventoryItem[]>(INVENTORY_SEED);
   const [filter, setFilter] = useState<InventoryFilter>("all");
   const [category, setCategory] = useState("All categories");
@@ -2976,7 +3230,21 @@ export default function CorbelDashboard({
   theme: themeProp = "light",
   initialView: initialViewProp = "dashboard",
   className = "",
+  mode = "demo",
+  liveSnapshot = null,
+  liveLoading = false,
+  liveDays = 30,
+  onLiveDaysChange,
+  onLiveRefresh,
+  onReceiveStock,
+  receivingStockKey = null,
+  liveRole = "staff",
+  headerSlot,
+  gateContent,
+  gateTitle = "SokoX Business",
+  liveNotice = "",
 }: CorbelDashboardProps) {
+  const liveMode = mode === "live";
   const reduce = useReducedMotion();
   const rootRef = useRef<HTMLDivElement>(null);
   const mainRef = useRef<HTMLElement>(null);
@@ -2990,12 +3258,12 @@ export default function CorbelDashboard({
   const [storeName, setStoreName] = useState(storeProp);
   useEffect(() => { setStoreName(storeProp); }, [storeProp]);
   const [view, setView] = useState<View>(initialViewProp);
-  const [orders, setOrders] = useState<Order[]>(SEED_ORDERS);
+  const [orders, setOrders] = useState<Order[]>(liveMode ? [] : SEED_ORDERS);
   const [openOrder, setOpenOrder] = useState<string | null>(null);
   const [bell, setBell] = useState(false);
   const [unread, setUnread] = useState<Set<string>>(() => new Set(["n1", "n2", "n3"]));
   const [toasts, setToasts] = useState<{ id: number; text: string }[]>([]);
-  const [live, setLive] = useState(1284);
+  const [live, setLive] = useState(liveMode ? 0 : 1284);
   const [moreMenu, setMoreMenu] = useState(false);
   const [moreSheet, setMoreSheet] = useState(false);
   const tabsWrap = useRef<HTMLDivElement>(null);
@@ -3006,21 +3274,24 @@ export default function CorbelDashboard({
   const closeSheet = useCallback(() => setMoreSheet(false), []);
   useEffect(() => { if (wideTabs) setMoreMenu(false); }, [wideTabs]);
 
-  const team: Member[] = useMemo(() => [
-    { initials: initialsOf(ownerName) || "MR", name: ownerName, hue: 206 },
-    { initials: "JO", name: "Jonah Okafor", hue: 162 },
-    { initials: "AP", name: "Ana Petrova", hue: 12 },
-    { initials: "LT", name: "Leo Tanaka", hue: 181 },
-    { initials: "PS", name: "Priya Shah", hue: 330 },
-  ], [ownerName]);
+  const team: Member[] = useMemo(() => liveMode
+    ? [{ initials: initialsOf(ownerName) || "SX", name: ownerName, hue: 206 }]
+    : [
+        { initials: initialsOf(ownerName) || "MR", name: ownerName, hue: 206 },
+        { initials: "JO", name: "Jonah Okafor", hue: 162 },
+        { initials: "AP", name: "Ana Petrova", hue: 12 },
+        { initials: "LT", name: "Leo Tanaka", hue: 181 },
+        { initials: "PS", name: "Priya Shah", hue: 330 },
+      ], [ownerName, liveMode]);
 
   /* live shoppers drift a little every few seconds */
   useEffect(() => {
+    if (liveMode) return;
     let seed = 172;
     const rand = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
     const t = window.setInterval(() => setLive((n) => Math.max(1110, Math.min(1490, n + Math.round((rand() - 0.46) * 42)))), 2600);
     return () => window.clearInterval(t);
-  }, []);
+  }, [liveMode]);
 
   const toast = useCallback((text: string) => {
     const id = Date.now() + Math.random();
@@ -3080,7 +3351,7 @@ export default function CorbelDashboard({
 
   const openOrders = orders.filter(isOpen).length;
   const me = team[0];
-  const unreadN = unread.size;
+  const unreadN = liveMode ? 0 : unread.size;
 
   /* the top tabs: all seven from 1440px, the first four and More below that */
   const curTab = tabOf(view);
@@ -3089,7 +3360,7 @@ export default function CorbelDashboard({
   const curInMore = curTab !== null && overTabs.includes(curTab);
   const tabValue: TabId | "more" | null = curInMore ? "more" : curTab;
   const tabItems: PillItem<TabId | "more">[] = [
-    ...shownTabs.map((id) => ({ id, label: PAGES[id].label, locked: PAGES[id].full, count: id === "orders" ? openOrders : undefined })),
+     ...shownTabs.map((id) => ({ id, label: PAGES[id].label, locked: PAGES[id].full, count: !liveMode && id === "orders" ? openOrders : undefined })),
     ...(overTabs.length
       ? [{
           id: "more" as const,
@@ -3112,8 +3383,28 @@ export default function CorbelDashboard({
     { id: "help", label: "Help center", icon: CircleHelp, onClick: () => go("help"), current: view === "help", locked: true, className: "max-lg:hidden" },
     { id: "more", label: "More pages", icon: MoreHorizontal, onClick: () => { setBell(false); setMoreSheet((o) => !o); }, expanded: moreSheet, className: "lg:hidden" },
     { id: "bell", label: "Notifications", icon: Bell, onClick: () => setBell((b) => !b), expanded: bell, bell: true },
-    { id: "theme", label: theme === "dark" ? "Switch to light theme" : "Switch to dark theme", icon: theme === "dark" ? Sun : Moon, onClick: (el) => toggleTheme(el) },
-  ];
+    { id: "theme", label: theme === "dark" ? "Switch to light theme" : "Switch to dark theme", icon: theme === "dark" ? Sun : Moon, onClick: (el: HTMLButtonElement) => toggleTheme(el) },
+  ].filter((item) => !liveMode || item.id !== "bell");
+
+  if (gateContent) {
+    return (
+      <MotionConfig reducedMotion="user">
+        <div data-theme={theme} data-palette={palette} className={`cb relative isolate min-h-[100dvh] w-full overflow-x-clip ${className}`}>
+          <style>{STYLE}</style>
+          <div className="cb-mesh pointer-events-none fixed inset-0 -z-10 overflow-hidden" aria-hidden="true"><i /><i /><i /></div>
+          <div className="relative mx-auto flex min-h-[100dvh] w-full max-w-[100rem] flex-col">
+            <header className="flex items-center justify-between gap-3 px-4 py-4 sm:px-6 lg:px-7 lg:py-[22px]">
+              <span className="inline-flex items-center gap-2.5"><span className="grid h-10 w-10 place-items-center rounded-[13px] bg-[var(--cb-pill)] text-[var(--cb-on-pill)]"><Logo className="h-5 w-5" /></span><b className="text-[17px] font-bold">{gateTitle}</b></span>
+              {headerSlot}
+            </header>
+            <main className="grid flex-1 place-items-center px-4 pb-8 sm:px-6">
+              <section className="cb-pane w-full max-w-[480px] p-6 sm:p-8"><h1 className="m-0 text-[24px] font-bold tracking-[-0.025em]">{gateTitle}</h1><div className="mt-4">{gateContent}</div></section>
+            </main>
+          </div>
+        </div>
+      </MotionConfig>
+    );
+  }
 
   return (
     <MotionConfig reducedMotion="user">
@@ -3138,9 +3429,9 @@ export default function CorbelDashboard({
               transition={{ duration: 0.7, ease: EXPO, delay: 0.1 }}
             >
               <button type="button" onClick={() => go("dashboard")} aria-current={view === "dashboard" ? "page" : undefined} aria-label="Dashboard" className="cb-dock-btn lg:hidden"><Logo className="h-[18px] w-[18px]" /></button>
-              <button type="button" onClick={() => go("orders")} aria-current={view === "orders" ? "page" : undefined} aria-label={`Orders, ${openOrders} open`} className="cb-dock-btn lg:hidden">
+              <button type="button" onClick={() => go("orders")} aria-current={view === "orders" ? "page" : undefined} aria-label={liveMode ? "Orders" : `Orders, ${openOrders} open`} className="cb-dock-btn lg:hidden">
                 <ShoppingCart size={18} aria-hidden="true" />
-                <span className="absolute right-px top-0.5 h-[18px] min-w-[18px] rounded-full bg-[var(--cb-coral)] px-[5px] text-center text-[11px] font-bold leading-[18px] text-[#14202a]">{openOrders}</span>
+                {!liveMode && <span className="absolute right-px top-0.5 h-[18px] min-w-[18px] rounded-full bg-[var(--cb-coral)] px-[5px] text-center text-[11px] font-bold leading-[18px] text-[#14202a]">{openOrders}</span>}
               </button>
               <span className="mx-1 my-2.5 w-px bg-white/15 lg:hidden" aria-hidden="true" />
               {dockBtns.map((b, i) => (
@@ -3171,7 +3462,7 @@ export default function CorbelDashboard({
 
               {/* notifications */}
               <AnimatePresence>
-                {bell && (
+                {!liveMode && bell && (
                   <div className="absolute bottom-[calc(100%+10px)] left-1/2 w-[min(360px,calc(100vw-24px))] -translate-x-1/2 lg:bottom-auto lg:left-[calc(100%+14px)] lg:top-1/2 lg:translate-x-0 lg:-translate-y-1/2">
                     <motion.div
                       role="dialog"
@@ -3215,7 +3506,7 @@ export default function CorbelDashboard({
               <span className="grid h-10 w-10 flex-none place-items-center rounded-[13px] bg-[var(--cb-pill)] text-[var(--cb-on-pill)]"><Logo className="h-5 w-5" /></span>
               <span className="grid min-w-0 leading-[1.2]">
                 <b className="truncate text-[17px] font-bold tracking-[-0.02em] max-md:text-[15px]">{storeName}</b>
-                <small className="cb-muted whitespace-nowrap text-xs max-xl:hidden">Online and two shops</small>
+                <small className="cb-muted whitespace-nowrap text-xs max-xl:hidden">{liveMode ? "SokoX business" : "Online and two shops"}</small>
               </span>
             </button>
             <div ref={tabsWrap} className="relative hidden min-w-0 justify-self-center lg:block">
@@ -3235,10 +3526,11 @@ export default function CorbelDashboard({
               </AnimatePresence>
             </div>
             <div className="flex items-center gap-2.5 justify-self-end">
-              <div className="flex px-1 max-xl:hidden" aria-label="Team online: 4 people" role="img">
+              {liveMode && headerSlot}
+              {!liveMode && <div className="flex px-1 max-xl:hidden" aria-label="Team online: 4 people" role="img">
                 {team.slice(0, 3).map((m, i) => <span key={m.initials} className="relative -ml-1.5 first:ml-0" style={{ zIndex: 4 - i }}><Avatar m={m} size={28} ring /></span>)}
                 <span className="relative -ml-1.5 grid h-7 w-7 place-items-center rounded-full bg-[var(--cb-glass-3)] text-[11px] font-bold shadow-[0_0_0_2px_var(--cb-bg)] cb-muted">+2</span>
-              </div>
+              </div>}
               {me && <span className="grid h-11 w-11 place-items-center rounded-full bg-[var(--cb-glass-2)] p-0.5 shadow-[inset_0_0_0_1px_var(--cb-rim)]" title={me.name}><Avatar m={me} size={38} /><span className="sr-only">Signed in as {me.name}</span></span>}
             </div>
           </motion.header>
@@ -3258,20 +3550,22 @@ export default function CorbelDashboard({
                   />
                 </motion.div>
               )}
-              <div className="ml-auto inline-flex h-[34px] items-center gap-[7px] rounded-full bg-[var(--cb-mint)] pl-3 pr-[13px] text-[13.5px] font-semibold text-[#14202a] [.cb[data-palette=mono][data-theme=dark]_&]:bg-[var(--cb-glass-2)] [.cb[data-palette=mono][data-theme=dark]_&]:text-[var(--cb-text)] [.cb[data-palette=mono]:not([data-theme=dark])_&]:shadow-[inset_0_0_0_1px_var(--cb-line)]" title="Shoppers on the website and in the two stores right now">
+              <div className="ml-auto inline-flex h-[34px] items-center gap-[7px] rounded-full bg-[var(--cb-mint)] pl-3 pr-[13px] text-[13.5px] font-semibold text-[#14202a] [.cb[data-palette=mono][data-theme=dark]_&]:bg-[var(--cb-glass-2)] [.cb[data-palette=mono][data-theme=dark]_&]:text-[var(--cb-text)] [.cb[data-palette=mono]:not([data-theme=dark])_&]:shadow-[inset_0_0_0_1px_var(--cb-line)]" title={liveMode ? "Connected SokoX business workspace" : "Shoppers on the website and in the two stores right now"}>
                 <span className="cb-ping relative h-[7px] w-[7px] rounded-full bg-current" aria-hidden="true" />
-                <Odometer value={live} />
-                <span className="sr-only">{num(live)} shoppers live now</span>
-                <span className="font-medium max-md:hidden">live now</span>
+                {liveMode ? <span className="font-medium">SokoX data</span> : <><Odometer value={live} /><span className="sr-only">{num(live)} shoppers live now</span><span className="font-medium max-md:hidden">live now</span></>}
               </div>
             </div>
 
+            {liveMode && liveNotice && <p className="cb-well mb-4 rounded-[14px] px-4 py-3 text-[13px]" role="status">{liveNotice}</p>}
+
             <AnimatePresence mode="wait" initial={false}>
               <motion.div key={view} className={locked ? "flex flex-col lg:flex-1" : undefined} exit={{ opacity: 0, y: -8, transition: { duration: 0.2 } }}>
-                {view === "dashboard" && <DashboardView storeName={storeName} onGo={go} toast={toast} />}
-                {view === "orders" && <OrdersView orders={orders} onOpen={setOpenOrder} />}
-                {view === "products" && <InventoryView toast={toast} />}
-                {view === "settings" && (
+                {view === "dashboard" && <DashboardView storeName={storeName} onGo={go} toast={toast} liveMode={liveMode} liveOverview={liveSnapshot?.overview ?? null} liveLoading={liveLoading} liveDays={liveDays} onLiveDaysChange={onLiveDaysChange} onRefresh={onLiveRefresh} />}
+                {view === "orders" && (liveMode
+                  ? <LiveOrdersView resource={liveSnapshot?.orders ?? null} loading={liveLoading} overview={liveSnapshot?.overview.data ?? null} onRetry={onLiveRefresh} />
+                  : <OrdersView orders={orders} onOpen={setOpenOrder} />)}
+                {view === "products" && <InventoryView toast={toast} liveMode={liveMode} liveResource={liveSnapshot?.inventory ?? null} liveLoading={liveLoading} liveOwner={liveRole === "owner"} onLiveRetry={onLiveRefresh} onReceive={onReceiveStock} receivingKey={receivingStockKey} />}
+                {!liveMode && view === "settings" && (
                   <SettingsView
                     theme={theme}
                     palette={palette}
@@ -3284,7 +3578,8 @@ export default function CorbelDashboard({
                     team={team}
                   />
                 )}
-                {isFull(view) && <LockedView id={view} />}
+                {liveMode && view !== "dashboard" && view !== "orders" && view !== "products" && <div className="cb-pane grid min-h-[250px] content-center justify-items-center gap-2 p-8 text-center"><h2 className="m-0 text-[20px] font-semibold">{TITLES[view]}</h2><p className="cb-muted max-w-md text-[13px]">This section does not have a connected SokoX data source yet. No sample records are shown here.</p><a href="/demo" className="cb-btn cb-btn-ink mt-2">Explore the current demo</a></div>}
+                {!liveMode && isFull(view) && <LockedView id={view} />}
               </motion.div>
             </AnimatePresence>
           </main>

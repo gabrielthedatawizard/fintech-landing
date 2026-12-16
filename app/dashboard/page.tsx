@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import WorkspaceClient from "@/components/business/WorkspaceClient";
+import CorbelWorkspaceClient from "@/components/business/CorbelWorkspaceClient";
 
 export const metadata: Metadata = {
   title: "Business dashboard — SokoX Business",
@@ -7,5 +7,5 @@ export const metadata: Metadata = {
 };
 
 export default function BusinessDashboardPage() {
-  return <WorkspaceClient />;
+  return <CorbelWorkspaceClient />;
 }
