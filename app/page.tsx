@@ -138,12 +138,12 @@ function Navbar() {
         </nav>
         <div className="nav-actions">
           <a className="nav-link hidden md:inline-flex" href="/demo">View current demo</a>
-          <a className="button button-small button-primary" href="/dashboard">Open dashboard</a>
+          <a className="button button-small button-primary" href="/dashboard">Open live workspace</a>
           <details className="mobile-menu">
             <summary className="menu-trigger focus-ring"><span className="menu-bars" aria-hidden="true"><i /><i /></span><span>Menu</span></summary>
             <div className="mobile-menu-panel">
               {navItems.map(([label, href]) => <a key={label} href={href} className="mobile-nav-link">{label}</a>)}
-              <a className="mobile-nav-link" href="/dashboard">Inventory dashboard</a>
+              <a className="mobile-nav-link" href="/dashboard">Live workspace</a>
               <a className="mobile-nav-link" href="/demo">View current demo</a>
               <a className="button button-primary mobile-menu-cta" href="#plans">Explore SokoX Business</a>
             </div>
@@ -162,7 +162,7 @@ function HeroVisual() {
         <div className="photo-caption"><span className="caption-check"><Icon name="check" size={16} /></span><span><strong>One clear stock view</strong><small>Products, orders, and restocks together</small></span></div>
       </div>
       <div className="inventory-float-card">
-        <div className="inventory-float-heading"><span className="inventory-float-icon"><Icon name="package" size={19} /></span><span><strong>Stock overview</strong><small>Today, across your shop</small></span></div>
+        <div className="inventory-float-heading"><span className="inventory-float-icon"><Icon name="package" size={19} /></span><span><strong>Stock overview</strong><small>Demo data · sample shop</small></span></div>
         <div className="inventory-float-metrics"><span><bdi dir="ltr">1,284</bdi><small>items tracked</small></span><span><bdi dir="ltr">12</bdi><small>need a restock</small></span></div>
         <div className="inventory-float-progress"><span /></div>
         <div className="inventory-float-foot"><span>Stock health</span><strong>Looking steady</strong></div>
@@ -178,13 +178,13 @@ function Hero() {
         <div className="hero-copy">
           <p className="eyebrow"><span className="eyebrow-dot" />A calmer way to run your shop</p>
           <h1 className="hero-title">Know what you have. <span>Move what you make.</span></h1>
-          <p className="hero-description">Keep products, orders, and restocks in one clear view. Spend less time counting shelves and more time making the next thing customers love.</p>
+          <p className="hero-description">The live workspace reads inventory, marketplace orders, and sales from SokoX. Open the separate demo to explore additional sample workflows.</p>
           <div className="hero-actions">
             <a className="button button-primary" href="/dashboard">Open the live workspace <Icon name="arrow" size={18} className="directional-icon" /></a>
             <a className="button button-secondary" href="/demo">Explore the current demo</a>
             <a className="button button-quiet" href="#how-it-works">See how it works</a>
           </div>
-          <div className="hero-assurance"><span className="assurance-icon"><Icon name="shield" size={16} /></span><span>Built for independent shops and small teams.</span></div>
+          <div className="hero-assurance"><span className="assurance-icon"><Icon name="shield" size={16} /></span><span>Live data stays in your existing SokoX business.</span></div>
         </div>
         <HeroVisual />
       </div>
@@ -193,17 +193,17 @@ function Hero() {
 }
 
 const tools: { icon: IconName; title: string; text: string }[] = [
-  { icon: "package", title: "Live stock counts", text: "See what is on hand across every location." },
-  { icon: "receipt", title: "Order tracking", text: "Follow each order from paid to fulfilled." },
-  { icon: "bell", title: "Low-stock alerts", text: "Get a nudge before a shelf runs empty." },
-  { icon: "target", title: "Restock planning", text: "Use simple reorder levels to plan ahead." },
-  { icon: "chart", title: "Stock movement", text: "See what is selling and what is sitting." },
-  { icon: "globe", title: "Online and in store", text: "Keep sales channels in a single view." },
-  { icon: "receipt", title: "Supplier records", text: "Keep purchase details close to each item." },
-  { icon: "shield", title: "Team permissions", text: "Give each teammate the access they need." },
-  { icon: "coins", title: "Cost visibility", text: "Understand the value tied up in stock." },
-  { icon: "document", title: "Quick exports", text: "Download a tidy file when you need one." },
-  { icon: "mobile", title: "Works on the go", text: "Check products from the shop floor." },
+  { icon: "package", title: "Live stock counts", text: "See current quantities from your SokoX business." },
+  { icon: "receipt", title: "Marketplace orders", text: "Review recent orders linked to your business." },
+  { icon: "bell", title: "Stock attention", text: "See products SokoX estimates may run out soon." },
+  { icon: "target", title: "Receive stock", text: "Owners can record incoming stock through SokoX." },
+  { icon: "chart", title: "Sales trends", text: "Review marketplace sales from SokoX's summary." },
+  { icon: "globe", title: "Separate sales views", text: "Marketplace and recorded in-shop sales stay distinct." },
+  { icon: "receipt", title: "Sample supplier flow", text: "Explore a purchase-order concept in the demo." },
+  { icon: "shield", title: "SokoX permissions", text: "Existing business roles control stock receipts." },
+  { icon: "coins", title: "Selling prices", text: "Review product prices; costs and valuation are not shown." },
+  { icon: "document", title: "Demo exports", text: "Try sample exports without exporting business records." },
+  { icon: "mobile", title: "Responsive workspace", text: "Open the web dashboard on desktop or phone." },
 ];
 
 function ToolsGrid() {
@@ -211,8 +211,8 @@ function ToolsGrid() {
     <section className="section-block grid-section" id="features">
       <div className="mx-auto w-full max-w-[1368px] px-6">
         <div className="section-topline">
-          <SectionHeading eyebrow="One workspace, many useful details" title="Every product has a place in the picture." description="Stock levels, orders, and restock notes work better when they stay connected. Find the detail you need without losing sight of the whole shop." />
-          <ArrowLink href="#how-it-works">Explore the details</ArrowLink>
+          <SectionHeading eyebrow="Live SokoX data and sample tools" title="Every product has a place in the picture." description="The live workspace reads your SokoX products, stock, orders, and sales. The demo previews additional inventory workflows with sample data." />
+          <ArrowLink href="#how-it-works">Explore the sample workflow</ArrowLink>
         </div>
         <div className="tools-grid">
           {tools.map((tool, index) => (
@@ -229,16 +229,16 @@ function ToolsGrid() {
 }
 
 const principles: { icon: IconName; title: string; text: string }[] = [
-  { icon: "eye", title: "See the whole shelf", text: "Bring every product, location, and channel into one view that is easy to scan." },
-  { icon: "target", title: "Restock with a reason", text: "Set reorder points around the pace your products actually move." },
-  { icon: "shield", title: "Keep your team in sync", text: "Give everyone a shared view of the stock they help care for." },
+  { icon: "eye", title: "See a sample shop", text: "Explore the demo's example products and store views." },
+  { icon: "target", title: "Try reorder points", text: "Preview custom stock thresholds in the sample dashboard." },
+  { icon: "shield", title: "Review team access", text: "Live access follows the owner and staff roles in SokoX." },
 ];
 
 function PrincipleSection() {
   return (
     <section className="section-block principles-section">
       <div className="mx-auto w-full max-w-[1368px] px-6">
-        <SectionHeading eyebrow="Made for the daily rhythm of a shop" title="A little more clarity on every shelf." description="SokoX Business keeps stock, orders, and your team moving together, so small details do not get lost in the rush." centered />
+        <SectionHeading eyebrow="Sample workflows" title="A little more clarity on every shelf." description="Use the demo to explore example stock views and reorder flows. The live workspace shows the inventory and sales SokoX already records." centered />
         <div className="principles-grid">
           {principles.map((item, index) => (
             <article className="principle-card" key={item.title}>
@@ -275,15 +275,15 @@ function StockReadinessSection() {
       <div className="feature-layout mx-auto grid w-full max-w-[1368px] items-center px-6">
         <div className="feature-visual"><StockHealthVisual /></div>
         <div className="feature-copy">
-          <p className="eyebrow">The shelf at a glance</p>
+          <p className="eyebrow">Demo preview · Stock health</p>
           <h2 className="section-title">Know what is ready, low, and worth a closer look.</h2>
-          <p className="section-description">A clear stock view helps you catch gaps before they interrupt a good day. Keep counts, locations, and reorder points together for every product.</p>
+          <p className="section-description">Explore sample stock filters and reorder points in the demo. The live workspace shows quantities and stock-risk estimates from SokoX.</p>
           <ul className="check-list">
             <li><Icon name="check" size={18} />See on-hand stock by product and location</li>
             <li><Icon name="check" size={18} />Set a low-stock point that makes sense</li>
             <li><Icon name="check" size={18} />Adjust a count as stock moves</li>
           </ul>
-          <ArrowLink href="/dashboard">Open the inventory dashboard</ArrowLink>
+          <ArrowLink href="/demo">Explore demo stock controls</ArrowLink>
         </div>
       </div>
     </section>
@@ -309,9 +309,9 @@ function MovingMoneySection() {
     <section className="section-block feature-section" id="how-it-works">
       <div className="feature-layout reverse-layout mx-auto grid w-full max-w-[1368px] items-center px-6">
         <div className="feature-copy">
-          <p className="eyebrow">From low shelf to restock</p>
+          <p className="eyebrow">Sample workflow · Restocking</p>
           <h2 className="section-title">Turn a stock warning into a clear next step.</h2>
-          <p className="section-description">When a product dips below its reorder point, SokoX Business brings the item, supplier, and suggested quantity into one place for your team to review.</p>
+          <p className="section-description">This demo sketches a supplier restock flow. Supplier records and purchase orders are not connected to the live SokoX workspace.</p>
           <div className="numbered-steps">
             <div><span><bdi dir="ltr">01</bdi></span><p><strong>Spot what is running low</strong><small>Filter the catalogue to products needing attention.</small></p></div>
             <div><span><bdi dir="ltr">02</bdi></span><p><strong>Review the quantity</strong><small>Check your on-hand count and reorder point.</small></p></div>
@@ -325,9 +325,9 @@ function MovingMoneySection() {
 }
 
 const safetyQuestions = [
-  { q: "Who can change stock counts?", a: "The demo dashboard keeps changes in this browser session. A connected team workspace can assign inventory tasks to the people who manage each location." },
-  { q: "Can I review what changed?", a: "The dashboard includes order and stock activity views so a team can keep an eye on recent movement. This preview uses sample data and does not connect to a live store." },
-  { q: "Does this page connect to my shop?", a: "No. The dashboard is an interactive preview with sample products and orders. It does not import catalogue or customer data." },
+  { q: "Who can receive stock?", a: "Business owners can record incoming stock in the live workspace. SokoX checks the user's role again before saving. Edits in the demo stay in that browser session." },
+  { q: "What can I review in the live workspace?", a: "It reads your SokoX inventory, marketplace sales, and recent marketplace orders. The demo has a separate sample activity view." },
+  { q: "Does this connect to my shop?", a: "The live workspace connects to the businesses already linked to your SokoX account. The demo uses separate sample data, and other POS systems are not connected." },
 ];
 
 function FaqBlock({
@@ -391,14 +391,14 @@ function CardSection() {
       <div className="feature-layout mx-auto grid w-full max-w-[1368px] items-center px-6">
         <div className="feature-visual"><CardVisual /></div>
         <div className="feature-copy">
-          <p className="eyebrow">A catalogue with context</p>
+          <p className="eyebrow">Demo preview · Product catalogue</p>
           <h2 className="section-title">Let every product photo lead to the details that matter.</h2>
-          <p className="section-description">Give products a clear home with an image, SKU, category, price, and live stock count. Find an item fast and understand what needs attention.</p>
+          <p className="section-description">Browse sample product images, SKUs, and categories in the demo. The live workspace reads product names, variants, prices, and quantities from SokoX.</p>
           <div className="feature-facts">
             <div><span className="fact-icon"><Icon name="package" size={19} /></span><p><strong>Search the whole catalogue</strong><small>Use a product name, SKU, or category.</small></p></div>
-            <div><span className="fact-icon"><Icon name="chart" size={19} /></span><p><strong>Keep an eye on stock value</strong><small>See quantities and reorder points together.</small></p></div>
+            <div><span className="fact-icon"><Icon name="chart" size={19} /></span><p><strong>Review price and stock</strong><small>The live workspace shows selling prices and current counts.</small></p></div>
           </div>
-          <ArrowLink href="/dashboard">Browse the sample catalogue</ArrowLink>
+          <ArrowLink href="/demo">Browse the sample catalogue</ArrowLink>
         </div>
       </div>
     </section>
@@ -407,8 +407,8 @@ function CardSection() {
 
 const setupQuestions = [
   { q: "What do I need to get started?", a: "Add a product name, SKU, and starting stock count to see how the catalogue works. The demo begins with sample products already loaded." },
-  { q: "Can I manage more than one location?", a: "The dashboard preview includes an all-store view and separate online and in-store scopes. Its sample numbers are for demonstration only." },
-  { q: "Can I use this with my existing shop system?", a: "This preview does not connect to a live shop or point-of-sale system. It shows the inventory workflow without importing or changing any real store data." },
+  { q: "Can I manage more than one location?", a: "The demo includes sample store scopes. The live workspace follows the business-wide data available from your SokoX account." },
+  { q: "Can I use this with my existing shop system?", a: "The live workspace uses your SokoX account and business. Other shop or point-of-sale systems are not connected." },
 ];
 
 function SetupVisual() {
@@ -420,7 +420,7 @@ function SetupVisual() {
         <div className="setup-step is-complete"><span className="setup-step-mark"><Icon name="check" size={16} /></span><div><strong>Set starting stock</strong><small>Counts for each location</small></div><span className="setup-step-status">Done</span></div>
         <div className="setup-step is-current"><span className="setup-step-mark"><bdi dir="ltr">03</bdi></span><div><strong>Choose reorder points</strong><small>Know when to take a look</small></div><span className="setup-step-status">Next</span></div>
       </div>
-      <div className="setup-footer"><span className="setup-footer-icon"><Icon name="shield" size={17} /></span><span>Start with a sample catalogue in the dashboard.</span></div>
+      <div className="setup-footer"><span className="setup-footer-icon"><Icon name="shield" size={17} /></span><span>Start with a sample catalogue in the demo.</span></div>
     </div>
   );
 }
@@ -430,11 +430,11 @@ function GettingStartedSection() {
     <section className="section-block feature-section" id="getting-started">
       <div className="feature-layout reverse-layout mx-auto grid w-full max-w-[1368px] items-center px-6">
         <div className="feature-copy">
-          <p className="eyebrow">A practical start</p>
+          <p className="eyebrow">Demo preview · A practical start</p>
           <h2 className="section-title">Bring the catalogue into focus, one shelf at a time.</h2>
-          <p className="section-description">Start with the products you sell most. Add the details your team needs, then set stock counts and reorder points as you go.</p>
+          <p className="section-description">Start with the sample catalogue in the demo and try its product and stock controls. The live workspace currently reads the products already saved in SokoX.</p>
           <div className="inline-note"><span className="inline-note-icon"><Icon name="clock" size={19} /></span><p><strong>Keep it manageable.</strong><span>You can build your product list in small steps.</span></p></div>
-          <ArrowLink href="/dashboard">Start with the sample inventory</ArrowLink>
+          <ArrowLink href="/demo">Start with the sample inventory</ArrowLink>
         </div>
         <div className="feature-visual"><SetupVisual /></div>
       </div>
@@ -466,15 +466,15 @@ function AutomaticSavingsSection() {
       <div className="feature-layout mx-auto grid w-full max-w-[1368px] items-center px-6">
         <div className="feature-visual"><SavingsAutomationVisual /></div>
         <div className="feature-copy">
-          <p className="eyebrow">A timely reminder</p>
+          <p className="eyebrow">Demo preview · Reorder reminders</p>
           <h2 className="section-title">Set a low-stock point before the shelf gets empty.</h2>
-          <p className="section-description">Choose a reorder level for the products that matter most. The inventory view helps your team spot what needs attention before the next busy spell.</p>
+          <p className="section-description">Try sample reorder levels and low-stock filters in the demo. The live workspace uses SokoX's own stock-risk estimates instead of custom thresholds.</p>
           <ul className="check-list">
             <li><Icon name="check" size={18} />Choose a reorder point for each product</li>
             <li><Icon name="check" size={18} />Filter the catalogue to low-stock items</li>
             <li><Icon name="check" size={18} />Adjust counts as deliveries arrive</li>
           </ul>
-          <ArrowLink href="/dashboard">Review stock levels</ArrowLink>
+          <ArrowLink href="/demo">Review sample stock levels</ArrowLink>
         </div>
       </div>
     </section>
@@ -482,9 +482,9 @@ function AutomaticSavingsSection() {
 }
 
 const feeQuestions = [
-  { q: "Does the dashboard use real inventory data?", a: "No. It opens with sample catalogue and order data so you can explore the interface without connecting a real shop." },
-  { q: "Are stock changes saved to an account?", a: "No. Product additions and quantity adjustments are held in the page state for this browser session only." },
-  { q: "Can I export the sample inventory?", a: "The dashboard includes export controls for the sample overview. Downloaded files contain demonstration data, not information from your business." },
+  { q: "Does the live workspace use real inventory data?", a: "Yes. It reads the inventory attached to your existing SokoX business. The demo at /demo uses separate sample records." },
+  { q: "Are stock changes saved to SokoX?", a: "Owners can record incoming stock through SokoX's existing stock function. Quantity edits in the demo are temporary and do not change SokoX." },
+  { q: "Can I export business inventory?", a: "The live workspace does not export business records. The demo has sample export controls, and those contain demonstration data only." },
 ];
 
 function ActivityVisual() {
@@ -507,11 +507,11 @@ function ActivitySection() {
     <section className="section-block feature-section activity-feature" id="activity">
       <div className="feature-layout reverse-layout mx-auto grid w-full max-w-[1368px] items-center px-6">
         <div className="feature-copy">
-          <p className="eyebrow">A useful record of change</p>
+          <p className="eyebrow">Demo preview · Stock activity</p>
           <h2 className="section-title feature-six-heading">See what moved, and where it went.</h2>
           <p className="section-description">Keep incoming deliveries, fulfilled orders, and manual count changes in view. A tidy activity trail makes stock movement easier to understand.</p>
           <div className="activity-callout"><span className="activity-callout-icon"><Icon name="pie" size={20} /></span><p><strong>Useful context, at a glance.</strong><span>Follow stock as it moves through the shop.</span></p></div>
-          <ArrowLink href="/dashboard">Open the stock activity view</ArrowLink>
+          <ArrowLink href="/demo">Open the sample activity view</ArrowLink>
         </div>
         <div className="feature-visual"><ActivityVisual /></div>
       </div>
@@ -539,7 +539,7 @@ function PlansGrid() {
               <h3>{plan.name}</h3>
               <div className="plan-price"><strong><bdi dir="ltr">{plan.price}</bdi></strong><span>{plan.period}</span></div>
               <ul>{plan.features.map((feature) => <li key={feature}><Icon name="check" size={16} />{feature}</li>)}</ul>
-              <a className={plan.featured ? "button button-primary plan-cta" : "button button-secondary plan-cta"} href="/dashboard">View {plan.name} in the dashboard</a>
+              <a className={plan.featured ? "button button-primary plan-cta" : "button button-secondary plan-cta"} href="/demo">View {plan.name} in the demo</a>
             </article>
           ))}
         </div>
@@ -555,8 +555,8 @@ function ClosingSection() {
         <div className="closing-copy">
           <p className="eyebrow">A clearer shop floor</p>
           <h2 className="section-title">Bring your inventory into view.</h2>
-          <p className="section-description">Open the sample dashboard, browse the catalogue, and try adjusting stock counts to see how the workflow feels.</p>
-          <div className="closing-actions"><a className="button button-primary" href="/dashboard">Open inventory dashboard <Icon name="arrow" size={18} className="directional-icon" /></a><a href="#questions" className="closing-text-link">Read about the sample data</a></div>
+          <p className="section-description">Open the live workspace to review your SokoX data, or browse the separate demo to try sample inventory flows.</p>
+          <div className="closing-actions"><a className="button button-primary" href="/dashboard">Open live workspace <Icon name="arrow" size={18} className="directional-icon" /></a><a href="/demo" className="closing-text-link">Explore the current demo</a></div>
         </div>
         <div className="closing-visual" aria-hidden="true">
           <div className="closing-circle closing-circle-one" />
@@ -578,7 +578,7 @@ function Footer() {
           <h2>A clearer view of the stock that keeps your shop moving.</h2>
           <p>Thoughtful inventory tools for independent shops and small teams.</p>
         </div>
-        <div className="footer-column"><h3>Explore</h3><a href="#features">Inventory tools</a><a href="#stock">Stock health</a><a href="#catalogue">Product catalogue</a><a href="/dashboard">Live dashboard</a></div>
+        <div className="footer-column"><h3>Explore</h3><a href="#features">Inventory tools</a><a href="#stock">Stock health</a><a href="#catalogue">Product catalogue</a><a href="/dashboard">Live workspace</a></div>
         <div className="footer-column"><h3>Here to help</h3><a href="#questions">Common questions</a><a href="#getting-started">Getting started</a><a href="#security">Sample data</a><a href="/demo">Open current demo</a></div>
         <div className="footer-column"><h3>About SokoX Business</h3><a href="#overview">Our approach</a><a href="#activity">Stock movement</a><a href="#footer">Privacy</a><a href="#footer">Terms</a></div>
       </div>
@@ -600,13 +600,13 @@ export default function Home() {
         <PrincipleSection />
         <StockReadinessSection />
         <MovingMoneySection />
-        <FaqBlock id="security" eyebrow="A clear product preview" title="Know what this dashboard does with your data." description="The sample dashboard is interactive but self-contained. Here are a few practical details before you explore it." items={safetyQuestions} openFirst asideTitle="Sample data only" asideText="Try the inventory controls without linking a real store." />
+        <FaqBlock id="security" eyebrow="Connected workspace and demo" title="Know which data each dashboard uses." description="The live workspace reads from your SokoX account. The current demo stays separate and uses sample records." items={safetyQuestions} openFirst asideTitle="Your SokoX business" asideText="Sign in to review its inventory, marketplace sales, and orders." />
         <CardSection />
         <FaqBlock id="questions" eyebrow="Getting started" title="A good start for your product list." description="A few practical details can make a new inventory workspace easier to explore." items={setupQuestions} asideTitle="One shelf at a time" asideText="Browse the sample catalogue and try the stock controls." />
         <GettingStartedSection />
-        <FaqBlock id="card-questions" eyebrow="Product catalogue" title="Everyday inventory questions, answered clearly." description="Find out how the sample product list and stock controls work." items={cardQuestions} asideTitle="A practical catalogue" asideText="Search products, review reorder points, and adjust sample quantities." />
+        <FaqBlock id="card-questions" eyebrow="Demo catalogue" title="Everyday inventory questions, answered clearly." description="Find out how the sample product list and stock controls work in the demo." items={cardQuestions} asideTitle="A practical catalogue" asideText="Search products and adjust sample quantities in the demo." />
         <AutomaticSavingsSection />
-        <FaqBlock id="fees" eyebrow="A self-contained preview" title="Explore the sample inventory with confidence." description="This website is a product preview. It does not connect to your sales channels or save inventory to an account." items={feeQuestions} asideTitle="Nothing connected" asideText="Product changes remain in your current page session." />
+        <FaqBlock id="fees" eyebrow="Data and permissions" title="Explore both workspaces with confidence." description="Live stock receipts use SokoX's owner check. Sample edits remain isolated in the demo." items={feeQuestions} asideTitle="Permission checked" asideText="SokoX verifies the owner role when incoming stock is saved." />
         <ActivitySection />
         <PlansGrid />
         <ClosingSection />
