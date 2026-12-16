@@ -137,12 +137,14 @@ function Navbar() {
           ))}
         </nav>
         <div className="nav-actions">
+          <a className="nav-link hidden md:inline-flex" href="/demo">View current demo</a>
           <a className="button button-small button-primary" href="/dashboard">Open dashboard</a>
           <details className="mobile-menu">
             <summary className="menu-trigger focus-ring"><span className="menu-bars" aria-hidden="true"><i /><i /></span><span>Menu</span></summary>
             <div className="mobile-menu-panel">
               {navItems.map(([label, href]) => <a key={label} href={href} className="mobile-nav-link">{label}</a>)}
               <a className="mobile-nav-link" href="/dashboard">Inventory dashboard</a>
+              <a className="mobile-nav-link" href="/demo">View current demo</a>
               <a className="button button-primary mobile-menu-cta" href="#plans">Explore SokoX Business</a>
             </div>
           </details>
@@ -178,7 +180,8 @@ function Hero() {
           <h1 className="hero-title">Know what you have. <span>Move what you make.</span></h1>
           <p className="hero-description">Keep products, orders, and restocks in one clear view. Spend less time counting shelves and more time making the next thing customers love.</p>
           <div className="hero-actions">
-            <a className="button button-primary" href="/dashboard">Open the inventory dashboard <Icon name="arrow" size={18} className="directional-icon" /></a>
+            <a className="button button-primary" href="/dashboard">Open the live workspace <Icon name="arrow" size={18} className="directional-icon" /></a>
+            <a className="button button-secondary" href="/demo">Explore the current demo</a>
             <a className="button button-quiet" href="#how-it-works">See how it works</a>
           </div>
           <div className="hero-assurance"><span className="assurance-icon"><Icon name="shield" size={16} /></span><span>Built for independent shops and small teams.</span></div>
@@ -575,8 +578,8 @@ function Footer() {
           <h2>A clearer view of the stock that keeps your shop moving.</h2>
           <p>Thoughtful inventory tools for independent shops and small teams.</p>
         </div>
-        <div className="footer-column"><h3>Explore</h3><a href="#features">Inventory tools</a><a href="#stock">Stock health</a><a href="#catalogue">Product catalogue</a><a href="/dashboard">Dashboard</a></div>
-        <div className="footer-column"><h3>Here to help</h3><a href="#questions">Common questions</a><a href="#getting-started">Getting started</a><a href="#security">Sample data</a><a href="/dashboard">Open dashboard</a></div>
+        <div className="footer-column"><h3>Explore</h3><a href="#features">Inventory tools</a><a href="#stock">Stock health</a><a href="#catalogue">Product catalogue</a><a href="/dashboard">Live dashboard</a></div>
+        <div className="footer-column"><h3>Here to help</h3><a href="#questions">Common questions</a><a href="#getting-started">Getting started</a><a href="#security">Sample data</a><a href="/demo">Open current demo</a></div>
         <div className="footer-column"><h3>About SokoX Business</h3><a href="#overview">Our approach</a><a href="#activity">Stock movement</a><a href="#footer">Privacy</a><a href="#footer">Terms</a></div>
       </div>
       <div className="footer-bottom mx-auto flex w-full max-w-[1368px] items-center justify-between px-6">

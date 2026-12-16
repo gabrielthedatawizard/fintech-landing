@@ -1,15 +1,11 @@
 import type { Metadata } from "next";
-import CorbelDashboard from "@/components/ui/corbel-sales-dashboard";
+import WorkspaceClient from "@/components/business/WorkspaceClient";
 
 export const metadata: Metadata = {
-  title: "Inventory dashboard — SokoX Business",
-  description: "Explore the SokoX Business sample inventory dashboard for products, orders, and stock levels.",
+  title: "Business dashboard — SokoX Business",
+  description: "Manage SokoX inventory and review sales and orders for your business.",
 };
 
-export default function DashboardPage() {
-  return (
-    <main className="min-h-screen w-full">
-      <CorbelDashboard storeName="Nasaq Housewares" ownerName="Mara Reyes" palette="mono" initialView="products" />
-    </main>
-  );
+export default function BusinessDashboardPage() {
+  return <WorkspaceClient />;
 }
