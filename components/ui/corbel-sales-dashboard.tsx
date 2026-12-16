@@ -101,6 +101,9 @@ export interface CorbelDashboardProps {
   onReceiveStock?: (row: InventoryRow, quantity: number) => Promise<void>;
   receivingStockKey?: string | null;
   liveRole?: "owner" | "staff";
+  liveAccountEmail?: string | null;
+  liveAccountPhone?: string | null;
+  onLiveSignOut?: () => void;
   headerSlot?: ReactNode;
   gateContent?: ReactNode;
   gateTitle?: string;
@@ -1246,26 +1249,149 @@ function LiveResourceNotice({ title, resource, loading, onRetry }: { title: stri
 
 function LiveSalesChart({ data }: { data: BusinessOverview }) {
   const points = data.series;
+  const [active, setActive] = useState(Math.max(0, points.length - 1));
+  const index = Math.min(active, Math.max(0, points.length - 1));
+  const chosen = points[index];
   const max = Math.max(1, ...points.map((point) => point.sales));
-  const coordinates = points.map((point, index) => [points.length < 2 ? 50 : 4 + (index / (points.length - 1)) * 92, 38 - (point.sales / max) * 31] as const);
-  const line = coordinates.map(([x, y], index) => `${index ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`).join(" ");
-  const area = points.length ? `${line} L${coordinates[coordinates.length - 1]?.[0] ?? 96} 42 L${coordinates[0]?.[0] ?? 4} 42 Z` : "";
-  return (
-    <div className="grid gap-3">
-      <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="m-0 text-[15px] font-semibold">Marketplace sales</h3><p className="cb-faint mt-1 text-xs">Paid marketplace sales by day, from SokoX.</p></div><b className="text-sm">{liveMoney(data.sales)}</b></div>
-      {points.length ? <svg viewBox="0 0 100 46" preserveAspectRatio="none" className="h-[190px] w-full overflow-visible" role="img" aria-label={`${points.length} daily marketplace sales values`}>
-        {[10, 20, 30, 40].map((y) => <line key={y} x1="2" x2="98" y1={y} y2={y} stroke="var(--cb-line)" strokeDasharray="1.5 2.5" />)}
-        <path d={area} fill="var(--cb-primary-soft)" opacity=".7" />
-        <path d={line} fill="none" stroke="var(--cb-primary)" strokeWidth=".8" vectorEffect="non-scaling-stroke" strokeLinecap="round" strokeLinejoin="round" />
-        {coordinates.map(([x, y], index) => <circle key={points[index]?.day} cx={x} cy={y} r=".9" fill="var(--cb-primary)" />)}
-      </svg> : <div className="cb-well grid h-[190px] place-items-center rounded-[16px] text-sm cb-muted">No paid marketplace sales in this period.</div>}
-      {points.length > 0 && <div className="cb-faint flex justify-between text-[11px]"><span>{liveDate(points[0]?.day ?? data.from)}</span><span>{liveDate(points[points.length - 1]?.day ?? data.to)}</span></div>}
+  const average = points.length ? points.reduce((sum, point) => sum + point.sales, 0) / points.length : 0;
+  const columns = points.length > 45 ? "min-w-[760px]" : "min-w-0";
+  const moveTo = (next: number) => setActive(Math.max(0, Math.min(points.length - 1, next)));
+  const onKeyDown = (event: ReactKeyboardEvent<HTMLButtonElement>, at: number) => {
+    const next = event.key === "ArrowRight" ? at + 1 : event.key === "ArrowLeft" ? at - 1 : event.key === "Home" ? 0 : event.key === "End" ? points.length - 1 : -1;
+    if (next < 0 || next >= points.length) return;
+    event.preventDefault();
+    moveTo(next);
+    event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>("button")[next]?.focus();
+  };
+  return <>
+    <header className="mb-3.5 flex min-h-8 flex-wrap items-center gap-x-2.5 gap-y-1">
+      <h2 className="flex items-center gap-1.5 text-[15px] font-semibold">Marketplace sales <InfoDot text="Daily paid marketplace sales returned by SokoX for the selected period." /></h2>
+      <span className="cb-faint text-[12.5px] max-sm:order-3 max-sm:w-full">{liveMoney(data.sales)} total</span>
+    </header>
+    {points.length ? <>
+      <div className="relative h-[238px] max-sm:h-[210px]">
+        <div className="absolute inset-0 flex flex-col justify-between" aria-hidden="true">
+          {[1, 0.75, 0.5, 0.25, 0].map((fraction) => <div key={fraction} className="relative h-0 ps-12 max-sm:ps-[38px]"><span className="cb-faint absolute start-0 -top-2 w-10 text-end text-[11px]">{liveMoney(max * fraction)}</span><motion.i className="block origin-left border-t border-dashed border-[var(--cb-line-2)]" initial={{ scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ duration: 0.8, ease: EXPO, delay: 0.3 }} /></div>)}
+        </div>
+        <div className="absolute inset-y-0 start-12 end-0 max-sm:start-[38px]">
+          <motion.div className="pointer-events-none absolute inset-x-0 z-[2] h-0 border-t-[1.5px] border-dashed border-[var(--cb-c4)]" style={{ top: `${(1 - average / max) * 100}%` }} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.8, delay: 0.5 }} aria-hidden="true"><span className="absolute -top-[21px] end-0 rounded-md bg-[var(--cb-sea-soft)] px-[7px] py-px text-[11px] font-semibold text-[var(--cb-sea)]">average {liveMoney(average)}</span></motion.div>
+          <div role="group" aria-label="Daily marketplace sales. Use the arrow keys to review each day." className={`absolute inset-0 grid grid-flow-col items-end gap-1.5 ${columns}`} style={{ gridTemplateColumns: `repeat(${points.length}, minmax(0, 1fr))` }}>
+            {points.map((point, at) => <button key={point.day} type="button" tabIndex={at === index ? 0 : -1} aria-current={at === index ? "date" : undefined} aria-label={`${liveDate(point.day, { day: "numeric", month: "long", year: "numeric" })}: ${liveMoney(point.sales)} from ${num(point.orders)} orders`} onFocus={() => moveTo(at)} onPointerEnter={(event) => { if (event.pointerType === "mouse") moveTo(at); }} onKeyDown={(event) => onKeyDown(event, at)} className="group relative flex h-full min-w-0 justify-center rounded-[8px] focus-visible:outline-offset-[-2px]">
+              <span className="relative h-full w-[min(30px,70%)] overflow-hidden rounded-full"><motion.span className={`absolute inset-0 rounded-full ${at === index ? "cb-lens" : "cb-hatch"}`} initial={{ y: "100%" }} animate={{ y: `${fillY(point.sales, max)}%` }} transition={{ duration: 0.7, ease: EXPO, delay: Math.min(at, 14) * 0.012 }} /></span>
+            </button>)}
+          </div>
+          {chosen && <motion.div key={chosen.day} className="cb-tip pointer-events-none absolute top-0 z-[3] min-w-[176px] rounded-xl px-3 py-2.5 text-xs" style={{ insetInlineStart: `${Math.max(8, Math.min(92, ((index + 0.5) / points.length) * 100))}%`, translateX: "-50%", y: `${Math.max(0, (1 - chosen.sales / max) * 100 - 32)}%` }} initial={{ opacity: 0, scale: 0.94 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.2 }} aria-hidden="true">
+            <p className="mb-2 flex items-center justify-between gap-3 font-semibold"><span>{liveDate(chosen.day, { day: "numeric", month: "short", year: "numeric" })}</span><span className="cb-faint">SokoX</span></p>
+            <dl className="m-0 grid gap-1"><div className="flex justify-between gap-4"><dt className="opacity-70">Sales</dt><dd className="m-0 font-semibold">{liveMoney(chosen.sales)}</dd></div><div className="flex justify-between gap-4"><dt className="opacity-70">Orders</dt><dd className="m-0 font-semibold"><bdi dir="ltr">{num(chosen.orders)}</bdi></dd></div></dl>
+          </motion.div>}
+        </div>
+      </div>
+      <div className="cb-faint flex justify-between ps-12 pe-1 text-[11px] max-sm:ps-[38px]"><span><bdi dir="ltr">{liveDate(points[0]?.day ?? data.from)}</bdi></span><span><bdi dir="ltr">{liveDate(points[points.length - 1]?.day ?? data.to)}</bdi></span></div>
+    </> : <div className="cb-well grid h-[238px] place-items-center rounded-[16px] text-sm cb-muted max-sm:h-[210px]">No marketplace sales were recorded in this period.</div>}
+  </>;
+}
+function LiveOrdersHeatmap({ resource, loading, onRetry }: { resource: Resource<BusinessOrder[]> | null; loading: boolean; onRetry?: () => void }) {
+  const orders = resource?.data ?? [];
+  const [hot, setHot] = useState<{ row: number; col: number; x: number; y: number } | null>(null);
+  const cardRef = useRef<HTMLDivElement>(null);
+  const matrix = useMemo(() => {
+    const values = Array.from({ length: 4 }, () => Array(7).fill(0) as number[]);
+    const weekday = new Intl.DateTimeFormat("en-US", { weekday: "short", timeZone: "Africa/Dar_es_Salaam" });
+    const hour = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", hourCycle: "h23", timeZone: "Africa/Dar_es_Salaam" });
+    for (const order of orders) {
+      const date = new Date(order.createdAt);
+      if (Number.isNaN(date.getTime())) continue;
+      const col = DAYS.indexOf(weekday.format(date));
+      const h = Number(hour.format(date));
+      const row = h < 8 ? 0 : h < 12 ? 1 : h < 16 ? 2 : 3;
+      if (col >= 0) values[row]![col] = (values[row]![col] ?? 0) + 1;
+    }
+    return values;
+  }, [orders]);
+  const max = Math.max(1, ...matrix.flat());
+  const level = (value: number) => value <= 0 ? 0 : Math.max(1, Math.ceil((value / max) * 4));
+  const showCell = (row: number, col: number, element: HTMLElement) => {
+    const card = cardRef.current?.getBoundingClientRect();
+    const cell = element.getBoundingClientRect();
+    if (card) setHot({ row, col, x: cell.left - card.left + cell.width / 2, y: cell.top - card.top });
+  };
+  if (!resource?.data) return <LiveResourceNotice title="Recent order activity" resource={resource} loading={loading} onRetry={onRetry} />;
+  if (!orders.length) return <div className="cb-muted grid min-h-[210px] place-items-center text-center">SokoX has no recent marketplace orders to chart.</div>;
+  return <div ref={cardRef} className="relative">
+    <header className="mb-3.5 flex min-h-8 flex-wrap items-center justify-between gap-2"><h2 className="flex items-center gap-1.5 text-[15px] font-semibold">Orders by weekday and time <InfoDot text="Distribution of the latest marketplace orders returned by SokoX, shown in Tanzania time." /></h2><span className="cb-faint text-[11px]">Latest {orders.length} orders</span></header>
+    <div className="cb-faint mb-2 flex items-center justify-end gap-1 text-[11px]" aria-hidden="true"><span className="mx-[3px]">0</span>{[0, 1, 2, 3, 4].map((step) => <i key={step} className="h-3.5 w-3.5 rounded" style={{ background: `var(--cb-heat-${step})` }} />)}<span className="mx-[3px]">{max}</span></div>
+    <div className="grid grid-cols-[86px_repeat(7,minmax(0,1fr))] items-center gap-[7px] max-md:grid-cols-[50px_repeat(7,minmax(0,1fr))] max-md:gap-[5px]" role="img" aria-label={`Latest ${orders.length} marketplace orders by weekday and time in Tanzania.`} onPointerLeave={() => setHot(null)}>
+      <span />{DAYS.map((day) => <span key={day} className="cb-faint text-center text-[11px]">{day}</span>)}
+      {matrix.map((row, rowIndex) => <div key={rowIndex} className="contents"><span className="cb-faint whitespace-nowrap text-[11px]"><span className="max-md:hidden">{DAYPARTS[rowIndex]}</span><span className="md:hidden">{DAYPART_SHORT[rowIndex]}</span></span>{row.map((value, col) => <span key={col} className="h-8 max-md:h-[26px]" onPointerEnter={(event) => showCell(rowIndex, col, event.currentTarget)}><motion.i className="block h-full rounded-[10px] max-md:rounded-[7px]" style={{ background: `var(--cb-heat-${level(value)})`, boxShadow: hot?.row === rowIndex && hot.col === col ? "0 0 0 2px var(--cb-surface), 0 0 0 3.5px var(--cb-primary)" : undefined, transition: "background-color .15s, box-shadow .15s" }} initial={{ scale: 0.45, opacity: 0.5 }} animate={{ scale: 1, opacity: 1 }} transition={{ duration: 0.35, ease: BACK, delay: Math.min(rowIndex * 7 + col, 20) * 0.012 }} /></span>)}</div>)}
     </div>
-  );
+    <AnimatePresence>{hot && <motion.div className="cb-tip pointer-events-none absolute start-0 top-0 z-[3] grid gap-px whitespace-nowrap rounded-[10px] px-[11px] py-[7px] text-xs" initial={{ opacity: 0, scale: 0.94, x: hot.x, y: hot.y - 48 }} animate={{ opacity: 1, scale: 1, x: hot.x, y: hot.y - 48 }} exit={{ opacity: 0, scale: 0.94 }} transition={{ duration: 0.15 }} style={{ translateX: "-50%" }} aria-hidden="true"><b className="font-semibold"><bdi dir="ltr">{num(matrix[hot.row]?.[hot.col] ?? 0)}</bdi> orders</b><span className="opacity-70">{DAYS[hot.col]}, {DAYPARTS[hot.row]}</span></motion.div>}</AnimatePresence>
+  </div>;
 }
 
-function LiveOverviewView({ resource, loading, days, onDaysChange, onRefresh, onGo }: {
+function liveOrderGroup(order: BusinessOrder): string {
+  const status = order.status.toLowerCase();
+  const payment = order.paymentStatus.toLowerCase();
+  if (/cancel|refund|fail/.test(`${status} ${payment}`)) return "Cancelled or refunded";
+  if (/deliver|complete/.test(status)) return "Completed";
+  if (/pack|ship|fulfill/.test(status)) return "In fulfillment";
+  if (/paid|success|complete/.test(payment)) return "Paid";
+  return "Awaiting payment";
+}
+
+function LiveOrdersDonut({ resource, loading, onRetry }: { resource: Resource<BusinessOrder[]> | null; loading: boolean; onRetry?: () => void }) {
+  const orders = resource?.data ?? [];
+  const [focus, setFocus] = useState(0);
+  const parts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const order of orders) {
+      const label = liveOrderGroup(order);
+      counts.set(label, (counts.get(label) ?? 0) + 1);
+    }
+    return [...counts.entries()].map(([label, count]) => ({ label, count })).sort((a, b) => b.count - a.count);
+  }, [orders]);
+  const total = orders.length;
+  const activeIndex = parts.length ? Math.min(focus, parts.length - 1) : 0;
+  const active = parts[activeIndex];
+  let offset = 0;
+  const arcs = parts.map((part) => {
+    const value = total ? (part.count / total) * 100 : 0;
+    const arc = { ...part, value, offset };
+    offset += value;
+    return arc;
+  });
+  if (!resource?.data) return <LiveResourceNotice title="Order status" resource={resource} loading={loading} onRetry={onRetry} />;
+  if (!total) return <div className="cb-muted grid min-h-[210px] place-items-center text-center">SokoX has no recent marketplace orders to summarize.</div>;
+  return <>
+    <header className="mb-3.5 flex min-h-8 items-center"><h2 className="flex items-center gap-1.5 text-[15px] font-semibold">Order status <InfoDot text="Status groups calculated from the latest marketplace orders returned by SokoX." /></h2></header>
+    <div className="grid grid-cols-[minmax(0,1fr)_168px] items-center gap-[18px] max-sm:grid-cols-1">
+      <div className="min-w-0"><p className="text-[26px] font-semibold leading-[1.1] tracking-[-0.025em]"><Count value={total} format={num} duration={1.1} /></p><p className="cb-faint mt-1.5 text-[12.5px]">latest orders from SokoX</p>
+        <ul className="m-0 mt-3.5 grid list-none gap-0.5 p-0">{parts.map((part, index) => <li key={part.label}><button type="button" aria-pressed={activeIndex === index} aria-label={`${part.label}: ${num(part.count)} orders`} onFocus={() => setFocus(index)} onBlur={() => setFocus(0)} onClick={() => setFocus(index)} className="-ms-2 flex w-full items-center gap-[9px] rounded-[9px] px-2 py-1.5 text-start transition-[background-color,opacity] duration-150 hover:bg-[var(--cb-well)]"><i className="h-2.5 w-2.5 flex-none rounded-[3px]" style={{ background: `var(--cb-c${index + 1})` }} /><span className="cb-muted flex-1 text-[12.5px]">{part.label}</span><b className="text-[12.5px] font-semibold"><bdi dir="ltr">{num(part.count)}</bdi></b></button></li>)}</ul>
+      </div>
+      <div className="relative aspect-square w-[168px] max-sm:row-start-1 max-sm:w-40 max-sm:justify-self-center"><svg viewBox="0 0 160 160" className="block h-full w-full overflow-visible" role="img" aria-label={`Recent order status: ${active?.label ?? "none"}`}><circle cx="80" cy="80" r="62" fill="none" stroke="var(--cb-well)" strokeWidth={20} />{arcs.map((arc, index) => <motion.circle key={arc.label} cx="80" cy="80" r="62" fill="none" strokeWidth={20} stroke={`var(--cb-c${index + 1})`} strokeDasharray={`${Math.max(0, arc.value - 1.4)} 100`} strokeDashoffset={-arc.offset} pathLength={100} transform="rotate(-90 80 80)" initial={{ opacity: 0, pathLength: 0 }} animate={{ opacity: activeIndex === index ? 1 : 0.4, pathLength: 1 }} transition={{ duration: 0.6, ease: BACK }} />)}</svg><div className="pointer-events-none absolute inset-0 grid place-content-center text-center"><b className="text-[26px] font-semibold leading-[1.1] tracking-[-0.03em]"><Count value={active?.count ?? 0} format={num} duration={0.45} /></b><small className="cb-faint max-w-[105px] text-xs">{active?.label}</small></div></div>
+    </div>
+  </>;
+}
+
+function LiveNotificationsPopover({ overview, loading, onRetry, onGo }: {
+  overview: Resource<BusinessOverview> | null; loading: boolean; onRetry?: () => void; onGo: (view: View) => void;
+}) {
+  const data = overview?.data;
+  const items = data ? [
+    ...(data.stock.out > 0 ? [{ label: "Out of stock", count: data.stock.out, text: "products are recorded at zero stock.", icon: TriangleAlert, target: "products" as const }] : []),
+    ...(data.stock.low > 0 ? [{ label: "Low stock", count: data.stock.low, text: "products may run out within seven days.", icon: Package, target: "products" as const }] : []),
+    ...(data.ordersToConfirm > 0 ? [{ label: "Orders to confirm", count: data.ordersToConfirm, text: "paid marketplace orders are waiting for confirmation.", icon: ShoppingCart, target: "orders" as const }] : []),
+  ] : [];
+  return <div className="absolute bottom-[calc(100%+10px)] left-1/2 w-[min(360px,calc(100vw-24px))] -translate-x-1/2 lg:bottom-auto lg:left-[calc(100%+14px)] lg:top-1/2 lg:translate-x-0 lg:-translate-y-1/2">
+    <motion.div role="dialog" aria-label="SokoX business alerts" className="cb-float overflow-hidden rounded-[22px] text-[var(--cb-text)]" initial={{ opacity: 0, scale: 0.95, y: 8 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.97, y: 4, transition: { duration: 0.15 } }} transition={{ duration: 0.35, ease: BACK }}>
+      <div className="flex items-center justify-between border-b border-[var(--cb-line)] px-4 py-3.5"><span><b className="block text-sm font-bold">Business alerts</b><small className="cb-faint text-[11px]">From your SokoX data</small></span><span className="cb-well rounded-full px-2.5 py-1 text-[11px] font-semibold">{data ? num(items.length) : "—"}</span></div>
+      {loading && !data ? <p className="cb-muted px-4 py-5 text-[13px]" role="status">Loading current alerts from SokoX…</p> : overview?.error ? <div className="grid gap-2 px-4 py-4 text-[13px]" role="alert"><span className="cb-muted">SokoX alerts could not be loaded.</span>{onRetry && <button type="button" className="cb-btn cb-btn-sm cb-btn-ink justify-self-start" onClick={onRetry}>Retry</button>}</div> : items.length ? <ul className="m-0 list-none p-0">{items.map((item) => <li key={item.label} className="border-b border-[var(--cb-line)] last:border-0"><button type="button" className="flex w-full items-start gap-3 px-4 py-3 text-start transition-colors duration-150 hover:bg-[var(--cb-well)]" onClick={() => onGo(item.target)}><span className="cb-well grid h-8 w-8 flex-none place-items-center rounded-full"><item.icon size={16} aria-hidden="true" /></span><span className="min-w-0 flex-1"><b className="text-[12.5px] font-semibold">{item.label}: <bdi dir="ltr">{num(item.count)}</bdi></b><small className="cb-muted mt-0.5 block text-[11.5px] leading-5">{item.text}</small></span></button></li>)}</ul> : <p className="cb-muted px-4 py-5 text-[13px]">No stock or order alerts are currently reported by SokoX.</p>}
+    </motion.div>
+  </div>;
+}
+
+function LiveOverviewView({ resource, orderResource = null, loading, days, onDaysChange, onRefresh, onGo }: {
   resource: Resource<BusinessOverview> | null; loading: boolean; days: number; onDaysChange: (days: number) => void; onRefresh?: () => void; onGo: (view: View) => void;
+  orderResource?: Resource<BusinessOrder[]> | null;
 }) {
   const data = resource?.data;
   const periodItems = [7, 30, 90].map((value) => ({ id: String(value), label: `${value} days` }));
@@ -1306,16 +1432,30 @@ function LiveOverviewView({ resource, loading, days, onDaysChange, onRefresh, on
           <h2 className="m-0 text-[15px] font-semibold">Business context</h2><p className="cb-faint mt-1 text-[12px]">Values returned by SokoX for the selected period.</p>
           <div className="mt-4 grid grid-cols-2 gap-3"><div className="cb-well rounded-[15px] p-3.5"><small className="cb-faint">Recorded in-shop sales</small><p className="mt-1 text-xl font-semibold">{liveMoney(data.inShopSales)}</p><small className="cb-faint"><bdi dir="ltr">{num(data.inShopCount)}</bdi> sales</small></div><div className="cb-well rounded-[15px] p-3.5"><small className="cb-faint">Buyers</small><p className="mt-1 text-xl font-semibold"><bdi dir="ltr">{num(data.buyers)}</bdi></p><small className="cb-faint"><bdi dir="ltr">{num(data.returning)}</bdi> returning</small></div><div className="cb-well col-span-2 rounded-[15px] p-3.5"><small className="cb-faint">Paid orders waiting for confirmation</small><p className="mt-1 text-xl font-semibold"><bdi dir="ltr">{num(data.ordersToConfirm)}</bdi></p></div></div>
         </Land>
+        <Land i={5} className="cb-pane col-span-12 p-5 max-sm:p-4 @[1100px]:col-span-7" label="Marketplace orders by weekday and time"><LiveOrdersHeatmap resource={orderResource} loading={loading} onRetry={onRefresh} /></Land>
+        <Land i={6} className="cb-pane col-span-12 p-5 max-sm:p-4 @[1100px]:col-span-5" label="Marketplace order status"><LiveOrdersDonut resource={orderResource} loading={loading} onRetry={onRefresh} /></Land>
       </div></div>}
     </div>
   );
 }
-function DashboardView({ storeName, onGo, toast, liveMode = false, liveOverview = null, liveLoading = false, liveDays = 30, onLiveDaysChange = () => {}, onRefresh }: {
+
+function LiveAnalyticsView({ overview, orders, loading, onRefresh }: {
+  overview: Resource<BusinessOverview> | null; orders: Resource<BusinessOrder[]> | null; loading: boolean; onRefresh?: () => void;
+}) {
+  return <div className="@container"><div className="grid grid-cols-12 gap-4 max-sm:gap-3">
+    <Land i={0} className="cb-pane col-span-12 p-5 max-sm:p-4" label="Marketplace sales chart">{overview?.data ? <LiveSalesChart data={overview.data} /> : <LiveResourceNotice title="Business overview" resource={overview} loading={loading} onRetry={onRefresh} />}</Land>
+    <Land i={1} className="cb-pane col-span-12 p-5 max-sm:p-4 @[1100px]:col-span-7" label="Order activity heatmap"><LiveOrdersHeatmap resource={orders} loading={loading} onRetry={onRefresh} /></Land>
+    <Land i={2} className="cb-pane col-span-12 p-5 max-sm:p-4 @[1100px]:col-span-5" label="Order status chart"><LiveOrdersDonut resource={orders} loading={loading} onRetry={onRefresh} /></Land>
+  </div></div>;
+}
+
+function DashboardView({ storeName, onGo, toast, liveMode = false, liveOverview = null, liveOrders = null, liveLoading = false, liveDays = 30, onLiveDaysChange = () => {}, onRefresh }: {
   storeName: string;
   onGo: (v: View) => void;
   toast: (t: string) => void;
   liveMode?: boolean;
   liveOverview?: Resource<BusinessOverview> | null;
+  liveOrders?: Resource<BusinessOrder[]> | null;
   liveLoading?: boolean;
   liveDays?: number;
   onLiveDaysChange?: (days: number) => void;
@@ -1323,7 +1463,7 @@ function DashboardView({ storeName, onGo, toast, liveMode = false, liveOverview 
 }) {
   const [scope, setScope] = useState<Scope>("all");
   const [exported, setExported] = useState(false);
-  if (liveMode) return <LiveOverviewView resource={liveOverview} loading={liveLoading} days={liveDays} onDaysChange={onLiveDaysChange} onRefresh={onRefresh} onGo={onGo} />;
+  if (liveMode) return <LiveOverviewView resource={liveOverview} orderResource={liveOrders} loading={liveLoading} days={liveDays} onDaysChange={onLiveDaysChange} onRefresh={onRefresh} onGo={onGo} />;
   const k = KPI[scope];
   const r = revenue(scope, "cur");
   const rev = (r[MONTH] ?? 0) * 1000, prevRev = (r[MONTH - 1] ?? 1) * 1000;
@@ -2401,6 +2541,31 @@ function SettingsView({ theme, palette, onTheme, onPalette, owner, store, onSave
   );
 }
 
+function LiveSettingsView({ owner, store, role, email, phone, theme, onTheme, onSignOut }: {
+  owner: string; store: string; role: "owner" | "staff"; email?: string | null; phone?: string | null; theme: CorbelTheme;
+  onTheme: (theme: CorbelTheme, trigger?: HTMLElement | null) => void; onSignOut?: () => void;
+}) {
+  const accountContact = email || phone;
+  return <div className="grid gap-4 pb-2">
+    <SetCard i={0} title="Appearance" sub="These preferences change how this workspace looks on this device.">
+      <Row title="Theme" desc="Choose a light or dark workspace.">
+        <Segmented<CorbelTheme> items={[{ id: "light", label: "Light" }, { id: "dark", label: "Dark" }]} value={theme} label="Theme" onChange={(next) => onTheme(next, document.activeElement instanceof HTMLElement ? document.activeElement : null)} />
+      </Row>
+      <div className="border-t border-[var(--cb-line)] pt-4"><Row title="Palette" desc="SokoX Business uses the existing Mono palette."><span className="cb-well inline-flex h-9 items-center rounded-full px-3.5 text-[13px] font-semibold">Mono</span></Row></div>
+    </SetCard>
+    <SetCard i={1} title="SokoX account" sub="Your account details are managed in SokoX.">
+      <dl className="m-0 grid gap-0">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--cb-line)] py-3 first:pt-0"><dt className="cb-muted text-[13px]">Name</dt><dd className="m-0 text-[13px] font-semibold">{owner}</dd></div>
+        {accountContact && <div className="flex flex-wrap items-center justify-between gap-2 py-3"><dt className="cb-muted text-[13px]">Signed in as</dt><dd className="m-0 text-[13px] font-semibold"><bdi dir="ltr">{accountContact}</bdi></dd></div>}
+      </dl>
+      {onSignOut && <button type="button" className="cb-btn cb-btn-ghost justify-self-start" onClick={onSignOut}>Sign out</button>}
+    </SetCard>
+    <SetCard i={2} title="Business access" sub="Membership and permissions come from your existing SokoX business.">
+      <div className="cb-well flex flex-wrap items-center justify-between gap-3 rounded-[14px] p-4"><span className="grid min-w-0 gap-1"><b className="truncate text-[14px] font-semibold">{store}</b><small className="cb-faint text-[12px]">Connected business</small></span><span className="cb-muted rounded-full bg-[var(--cb-glass-3)] px-3 py-1.5 text-[12px] font-semibold capitalize">{role}</span></div>
+    </SetCard>
+  </div>;
+}
+
 /* =========================================================================
    The nav: every page the full template has, in its order
    ========================================================================= */
@@ -3239,6 +3404,9 @@ export default function CorbelDashboard({
   onReceiveStock,
   receivingStockKey = null,
   liveRole = "staff",
+  liveAccountEmail = null,
+  liveAccountPhone = null,
+  onLiveSignOut,
   headerSlot,
   gateContent,
   gateTitle = "SokoX Business",
@@ -3351,7 +3519,10 @@ export default function CorbelDashboard({
 
   const openOrders = orders.filter(isOpen).length;
   const me = team[0];
-  const unreadN = liveMode ? 0 : unread.size;
+  const liveOverviewData = liveSnapshot?.overview.data;
+  const unreadN = liveMode
+    ? Number(!!liveOverviewData && (liveOverviewData.stock.out + liveOverviewData.stock.low + liveOverviewData.ordersToConfirm > 0))
+    : unread.size;
 
   /* the top tabs: all seven from 1440px, the first four and More below that */
   const curTab = tabOf(view);
@@ -3384,7 +3555,7 @@ export default function CorbelDashboard({
     { id: "more", label: "More pages", icon: MoreHorizontal, onClick: () => { setBell(false); setMoreSheet((o) => !o); }, expanded: moreSheet, className: "lg:hidden" },
     { id: "bell", label: "Notifications", icon: Bell, onClick: () => setBell((b) => !b), expanded: bell, bell: true },
     { id: "theme", label: theme === "dark" ? "Switch to light theme" : "Switch to dark theme", icon: theme === "dark" ? Sun : Moon, onClick: (el: HTMLButtonElement) => toggleTheme(el) },
-  ].filter((item) => !liveMode || item.id !== "bell");
+  ];
 
   if (gateContent) {
     return (
@@ -3462,6 +3633,7 @@ export default function CorbelDashboard({
 
               {/* notifications */}
               <AnimatePresence>
+                {liveMode && bell && <LiveNotificationsPopover overview={liveSnapshot?.overview ?? null} loading={liveLoading} onRetry={onLiveRefresh} onGo={go} />}
                 {!liveMode && bell && (
                   <div className="absolute bottom-[calc(100%+10px)] left-1/2 w-[min(360px,calc(100vw-24px))] -translate-x-1/2 lg:bottom-auto lg:left-[calc(100%+14px)] lg:top-1/2 lg:translate-x-0 lg:-translate-y-1/2">
                     <motion.div
@@ -3560,7 +3732,8 @@ export default function CorbelDashboard({
 
             <AnimatePresence mode="wait" initial={false}>
               <motion.div key={view} className={locked ? "flex flex-col lg:flex-1" : undefined} exit={{ opacity: 0, y: -8, transition: { duration: 0.2 } }}>
-                {view === "dashboard" && <DashboardView storeName={storeName} onGo={go} toast={toast} liveMode={liveMode} liveOverview={liveSnapshot?.overview ?? null} liveLoading={liveLoading} liveDays={liveDays} onLiveDaysChange={onLiveDaysChange} onRefresh={onLiveRefresh} />}
+                {view === "dashboard" && <DashboardView storeName={storeName} onGo={go} toast={toast} liveMode={liveMode} liveOverview={liveSnapshot?.overview ?? null} liveOrders={liveSnapshot?.orders ?? null} liveLoading={liveLoading} liveDays={liveDays} onLiveDaysChange={onLiveDaysChange} onRefresh={onLiveRefresh} />}
+                {liveMode && view === "analytics" && <LiveAnalyticsView overview={liveSnapshot?.overview ?? null} orders={liveSnapshot?.orders ?? null} loading={liveLoading} onRefresh={onLiveRefresh} />}
                 {view === "orders" && (liveMode
                   ? <LiveOrdersView resource={liveSnapshot?.orders ?? null} loading={liveLoading} overview={liveSnapshot?.overview.data ?? null} onRetry={onLiveRefresh} />
                   : <OrdersView orders={orders} onOpen={setOpenOrder} />)}
@@ -3578,7 +3751,8 @@ export default function CorbelDashboard({
                     team={team}
                   />
                 )}
-                {liveMode && view !== "dashboard" && view !== "orders" && view !== "products" && <div className="cb-pane grid min-h-[250px] content-center justify-items-center gap-2 p-8 text-center"><h2 className="m-0 text-[20px] font-semibold">{TITLES[view]}</h2><p className="cb-muted max-w-md text-[13px]">This section does not have a connected SokoX data source yet. No sample records are shown here.</p><a href="/demo" className="cb-btn cb-btn-ink mt-2">Explore the current demo</a></div>}
+                {liveMode && view === "settings" && <LiveSettingsView owner={ownerName} store={storeName} role={liveRole} email={liveAccountEmail} phone={liveAccountPhone} theme={theme} onTheme={setThemeTo} onSignOut={onLiveSignOut} />}
+                {liveMode && view !== "dashboard" && view !== "orders" && view !== "products" && view !== "settings" && view !== "analytics" && <div className="cb-pane grid min-h-[250px] content-center justify-items-center gap-2 p-8 text-center"><h2 className="m-0 text-[20px] font-semibold">{TITLES[view]}</h2><p className="cb-muted max-w-md text-[13px]">This section does not have a connected SokoX data source yet. No sample records are shown here.</p><a href="/demo" className="cb-btn cb-btn-ink mt-2">Explore the current demo</a></div>}
                 {!liveMode && isFull(view) && <LockedView id={view} />}
               </motion.div>
             </AnimatePresence>

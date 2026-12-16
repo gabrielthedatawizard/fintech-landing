@@ -255,6 +255,9 @@ export default function CorbelWorkspaceClient() {
     onReceiveStock={handleReceiveStock}
     receivingStockKey={receivingKey}
     liveRole={activeBusiness?.role ?? "staff"}
+    liveAccountEmail={session.user.email}
+    liveAccountPhone={session.user.phone}
+    onLiveSignOut={() => void signOut()}
     headerSlot={headerSlot}
     liveNotice={notice}
   />;
