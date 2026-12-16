@@ -1211,12 +1211,12 @@ function DashboardView({ storeName, onGo, toast }: { storeName: string; onGo: (v
     try {
       const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
       const a = document.createElement("a");
-      a.href = url; a.download = `nasaq-inventory-${label}-${YEAR}.csv`; a.click();
+      a.href = url; a.download = `sokox-business-inventory-${label}-${YEAR}.csv`; a.click();
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch { /* a sandboxed preview may block downloads: the toast still confirms */ }
     setExported(true);
     window.setTimeout(() => setExported(false), 1600);
-    toast(`Exported nasaq-inventory-${label}-${YEAR}.csv`);
+    toast(`Exported sokox-business-inventory-${label}-${YEAR}.csv`);
   };
   return (
     <div className="flex flex-col gap-4">
@@ -1750,7 +1750,7 @@ const NOTIFY: { id: NotifyKey; label: string; desc: string }[] = [
   { id: "stock", label: "Low stock", desc: "When a product falls below its reorder point." },
   { id: "messages", label: "Customer messages", desc: "New chats, emails and Instagram messages." },
   { id: "weekly", label: "Weekly report", desc: "Sales, top products and visits, every Monday at 8 AM." },
-  { id: "marketing", label: "Product news", desc: "New Nasaq features and tips, about once a month." },
+  { id: "marketing", label: "Product news", desc: "New SokoX Business features and tips, about once a month." },
 ];
 const ZONES: [string, string][] = [
   ["America/Los_Angeles", "Pacific time, Los Angeles"], ["America/Denver", "Mountain time, Denver"],
@@ -2802,11 +2802,11 @@ function LockedView({ id }: { id: FullView }) {
             </span>
             <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-[12.5px] font-semibold tracking-[0.01em]">
               <Lock size={14} strokeWidth={2.2} aria-hidden="true" />
-              Included in the full Nasaq workspace
+              Included in the full SokoX Business workspace
             </span>
           </div>
           <h2 className="mt-4 text-[26px] font-semibold leading-[1.12] tracking-[-0.03em] sm:text-[30px]">What this page holds in the full template</h2>
-          <p className="mt-2 text-[15px] leading-[1.45] text-white/80">{page.label} is part of the full Nasaq workspace. Here is what it does:</p>
+          <p className="mt-2 text-[15px] leading-[1.45] text-white/80">{page.label} is part of the full SokoX Business workspace. Here is what it does:</p>
         </div>
         <ul className="m-0 mt-5 grid list-none gap-3.5 px-1.5 pb-1.5">
           {FULL[id].map((pt, i) => (

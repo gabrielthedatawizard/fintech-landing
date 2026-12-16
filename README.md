@@ -1,6 +1,6 @@
-# Nasaq Inventory
+# SokoX Business
 
-An inventory workspace preview for independent shops, built with Next.js, React, TypeScript, Tailwind CSS, Motion, and Lucide. The landing page introduces stock tracking and product workflows; `/dashboard` contains the interactive sample dashboard.
+An inventory workspace preview for independent shops, built with Next.js, React, TypeScript, Tailwind CSS, Motion, and Lucide. The landing page introduces stock tracking and product workflows; `/dashboard` contains the interactive sample dashboard. UI/UX working principles are recorded in `AGENTS.md` — read it before changing the design.
 
 ## Development
 

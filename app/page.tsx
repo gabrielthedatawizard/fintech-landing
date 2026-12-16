@@ -125,9 +125,9 @@ function Navbar() {
   return (
     <header className="site-header border-b border-border bg-background">
       <div className="nav-inner mx-auto flex w-full max-w-[1368px] items-center px-6">
-        <a href="#overview" className="brand focus-ring" aria-label="Nasaq Inventory home">
+        <a href="#overview" className="brand focus-ring" aria-label="SokoX Business home">
           <BrandMark />
-          <span>Nasaq</span>
+          <span>SokoX Business</span>
         </a>
         <nav className="desktop-nav" aria-label="Main navigation">
           {navItems.map(([label, href], index) => (
@@ -143,7 +143,7 @@ function Navbar() {
             <div className="mobile-menu-panel">
               {navItems.map(([label, href]) => <a key={label} href={href} className="mobile-nav-link">{label}</a>)}
               <a className="mobile-nav-link" href="/dashboard">Inventory dashboard</a>
-              <a className="button button-primary mobile-menu-cta" href="#plans">Explore Nasaq</a>
+              <a className="button button-primary mobile-menu-cta" href="#plans">Explore SokoX Business</a>
             </div>
           </details>
         </div>
@@ -235,7 +235,7 @@ function PrincipleSection() {
   return (
     <section className="section-block principles-section">
       <div className="mx-auto w-full max-w-[1368px] px-6">
-        <SectionHeading eyebrow="Made for the daily rhythm of a shop" title="A little more clarity on every shelf." description="Nasaq keeps stock, orders, and your team moving together, so small details do not get lost in the rush." centered />
+        <SectionHeading eyebrow="Made for the daily rhythm of a shop" title="A little more clarity on every shelf." description="SokoX Business keeps stock, orders, and your team moving together, so small details do not get lost in the rush." centered />
         <div className="principles-grid">
           {principles.map((item, index) => (
             <article className="principle-card" key={item.title}>
@@ -308,7 +308,7 @@ function MovingMoneySection() {
         <div className="feature-copy">
           <p className="eyebrow">From low shelf to restock</p>
           <h2 className="section-title">Turn a stock warning into a clear next step.</h2>
-          <p className="section-description">When a product dips below its reorder point, Nasaq brings the item, supplier, and suggested quantity into one place for your team to review.</p>
+          <p className="section-description">When a product dips below its reorder point, SokoX Business brings the item, supplier, and suggested quantity into one place for your team to review.</p>
           <div className="numbered-steps">
             <div><span><bdi dir="ltr">01</bdi></span><p><strong>Spot what is running low</strong><small>Filter the catalogue to products needing attention.</small></p></div>
             <div><span><bdi dir="ltr">02</bdi></span><p><strong>Review the quantity</strong><small>Check your on-hand count and reorder point.</small></p></div>
@@ -571,16 +571,16 @@ function Footer() {
     <footer className="site-footer" id="footer">
       <div className="footer-main mx-auto w-full max-w-[1368px] px-6">
         <div className="footer-intro">
-          <a href="#overview" className="brand footer-brand" aria-label="Nasaq Inventory home"><BrandMark /><span>Nasaq</span></a>
+          <a href="#overview" className="brand footer-brand" aria-label="SokoX Business home"><BrandMark /><span>SokoX Business</span></a>
           <h2>A clearer view of the stock that keeps your shop moving.</h2>
           <p>Thoughtful inventory tools for independent shops and small teams.</p>
         </div>
         <div className="footer-column"><h3>Explore</h3><a href="#features">Inventory tools</a><a href="#stock">Stock health</a><a href="#catalogue">Product catalogue</a><a href="/dashboard">Dashboard</a></div>
         <div className="footer-column"><h3>Here to help</h3><a href="#questions">Common questions</a><a href="#getting-started">Getting started</a><a href="#security">Sample data</a><a href="/dashboard">Open dashboard</a></div>
-        <div className="footer-column"><h3>About Nasaq</h3><a href="#overview">Our approach</a><a href="#activity">Stock movement</a><a href="#footer">Privacy</a><a href="#footer">Terms</a></div>
+        <div className="footer-column"><h3>About SokoX Business</h3><a href="#overview">Our approach</a><a href="#activity">Stock movement</a><a href="#footer">Privacy</a><a href="#footer">Terms</a></div>
       </div>
       <div className="footer-bottom mx-auto flex w-full max-w-[1368px] items-center justify-between px-6">
-        <p>© <bdi dir="ltr">2026</bdi> Nasaq Inventory. Made for the work you do.</p>
+        <p>© <bdi dir="ltr">2026</bdi> SokoX Business. Made for the work you do.</p>
         <div className="footer-meta"><a href="#footer">Privacy</a><a href="#footer">Terms</a><a href="#footer">Accessibility</a></div>
       </div>
     </footer>

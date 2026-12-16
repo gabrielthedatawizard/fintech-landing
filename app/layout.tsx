@@ -10,7 +10,7 @@ const brandFont = Manrope({
 });
 
 export const metadata: Metadata = {
-  title: "Nasaq — Clear inventory for independent shops",
+  title: "SokoX Business — Clear inventory for independent shops",
   description:
     "Keep products, orders, and restocks in one clear inventory workspace for small shops.",
 };
