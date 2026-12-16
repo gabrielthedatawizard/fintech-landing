@@ -178,14 +178,14 @@ export default function CorbelWorkspaceClient() {
     setSnapshot(null);
     setNotice("");
     try {
-      const next = await loadWorkspaceSnapshot(supabase, activeBusiness.id, days);
+      const next = await loadWorkspaceSnapshot(supabase, activeBusiness.id, days, session?.user.id ?? "");
       if (requestVersion === refreshVersion.current) setSnapshot(next);
     } catch {
       if (requestVersion === refreshVersion.current) setNotice("SokoX could not refresh this workspace. Try again.");
     } finally {
       if (requestVersion === refreshVersion.current) setSnapshotLoading(false);
     }
-  }, [activeBusiness, days]);
+  }, [activeBusiness, days, session?.user.id]);
 
   useEffect(() => { void refreshWorkspace(); }, [refreshWorkspace]);
 

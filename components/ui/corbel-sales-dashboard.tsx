@@ -64,7 +64,7 @@ import {
   Zap,
   type LucideIcon,
 } from "lucide-react";
-import type { BusinessOrder, BusinessOverview, InventoryRow, Resource, WorkspaceSnapshot } from "@/lib/sokox-business";
+import type { BusinessOrder, BusinessOverview, BusinessStore, BusinessTeamMember, InventoryRow, Resource, WorkspaceSnapshot } from "@/lib/sokox-business";
 
 /* =========================================================================
    Corbel: a sales dashboard for a shop that sells online and in store.
@@ -1247,13 +1247,32 @@ function LiveResourceNotice({ title, resource, loading, onRetry }: { title: stri
   return null;
 }
 
-function LiveSalesChart({ data }: { data: BusinessOverview }) {
+function channelSales(point: BusinessOverview["series"][number], scope: Scope): number {
+  return scope === "online" ? point.onlineSales : scope === "store" ? point.inShopSales : point.sales;
+}
+
+function channelOrders(point: BusinessOverview["series"][number], scope: Scope): number {
+  return scope === "online" ? point.orders : scope === "store" ? point.inShopOrders : point.orders + point.inShopOrders;
+}
+
+function channelLabel(scope: Scope): string {
+  return scope === "online" ? "Online" : scope === "store" ? "In store" : "All channels";
+}
+
+function channelTotals(data: BusinessOverview, scope: Scope) {
+  if (scope === "online") return { sales: data.onlineSales, orders: data.orders, previousSales: data.previousOnlineSales, previousOrders: data.previousOrders };
+  if (scope === "store") return { sales: data.inShopSales, orders: data.inShopCount, previousSales: data.previousInShopSales, previousOrders: data.previousInShopOrders };
+  return { sales: data.sales, orders: data.orders + data.inShopCount, previousSales: data.previousSales, previousOrders: data.previousOrders + data.previousInShopOrders };
+}
+
+function LiveSalesChart({ data, scope = "all" }: { data: BusinessOverview; scope?: Scope }) {
   const points = data.series;
   const [active, setActive] = useState(Math.max(0, points.length - 1));
   const index = Math.min(active, Math.max(0, points.length - 1));
   const chosen = points[index];
-  const max = Math.max(1, ...points.map((point) => point.sales));
-  const average = points.length ? points.reduce((sum, point) => sum + point.sales, 0) / points.length : 0;
+  const max = Math.max(1, ...points.map((point) => channelSales(point, scope)));
+  const average = points.length ? points.reduce((sum, point) => sum + channelSales(point, scope), 0) / points.length : 0;
+  const totals = channelTotals(data, scope);
   const columns = points.length > 45 ? "min-w-[760px]" : "min-w-0";
   const moveTo = (next: number) => setActive(Math.max(0, Math.min(points.length - 1, next)));
   const onKeyDown = (event: ReactKeyboardEvent<HTMLButtonElement>, at: number) => {
@@ -1265,8 +1284,8 @@ function LiveSalesChart({ data }: { data: BusinessOverview }) {
   };
   return <>
     <header className="mb-3.5 flex min-h-8 flex-wrap items-center gap-x-2.5 gap-y-1">
-      <h2 className="flex items-center gap-1.5 text-[15px] font-semibold">Marketplace sales <InfoDot text="Daily paid marketplace sales returned by SokoX for the selected period." /></h2>
-      <span className="cb-faint text-[12.5px] max-sm:order-3 max-sm:w-full">{liveMoney(data.sales)} total</span>
+      <h2 className="flex items-center gap-1.5 text-[15px] font-semibold">{channelLabel(scope)} sales <InfoDot text={`Daily paid sales and in-store transactions returned by SokoX for ${channelLabel(scope).toLowerCase()}.`} /></h2>
+      <span className="cb-faint text-[12.5px] max-sm:order-3 max-sm:w-full">{liveMoney(totals.sales)} total</span>
     </header>
     {points.length ? <>
       <div className="relative h-[238px] max-sm:h-[210px]">
@@ -1275,19 +1294,19 @@ function LiveSalesChart({ data }: { data: BusinessOverview }) {
         </div>
         <div className="absolute inset-y-0 start-12 end-0 max-sm:start-[38px]">
           <motion.div className="pointer-events-none absolute inset-x-0 z-[2] h-0 border-t-[1.5px] border-dashed border-[var(--cb-c4)]" style={{ top: `${(1 - average / max) * 100}%` }} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.8, delay: 0.5 }} aria-hidden="true"><span className="absolute -top-[21px] end-0 rounded-md bg-[var(--cb-sea-soft)] px-[7px] py-px text-[11px] font-semibold text-[var(--cb-sea)]">average {liveMoney(average)}</span></motion.div>
-          <div role="group" aria-label="Daily marketplace sales. Use the arrow keys to review each day." className={`absolute inset-0 grid grid-flow-col items-end gap-1.5 ${columns}`} style={{ gridTemplateColumns: `repeat(${points.length}, minmax(0, 1fr))` }}>
-            {points.map((point, at) => <button key={point.day} type="button" tabIndex={at === index ? 0 : -1} aria-current={at === index ? "date" : undefined} aria-label={`${liveDate(point.day, { day: "numeric", month: "long", year: "numeric" })}: ${liveMoney(point.sales)} from ${num(point.orders)} orders`} onFocus={() => moveTo(at)} onPointerEnter={(event) => { if (event.pointerType === "mouse") moveTo(at); }} onKeyDown={(event) => onKeyDown(event, at)} className="group relative flex h-full min-w-0 justify-center rounded-[8px] focus-visible:outline-offset-[-2px]">
-              <span className="relative h-full w-[min(30px,70%)] overflow-hidden rounded-full"><motion.span className={`absolute inset-0 rounded-full ${at === index ? "cb-lens" : "cb-hatch"}`} initial={{ y: "100%" }} animate={{ y: `${fillY(point.sales, max)}%` }} transition={{ duration: 0.7, ease: EXPO, delay: Math.min(at, 14) * 0.012 }} /></span>
+          <div role="group" aria-label={`Daily ${channelLabel(scope).toLowerCase()} sales. Use the arrow keys to review each day.`} className={`absolute inset-0 grid grid-flow-col items-end gap-1.5 ${columns}`} style={{ gridTemplateColumns: `repeat(${points.length}, minmax(0, 1fr))` }}>
+            {points.map((point, at) => <button key={point.day} type="button" tabIndex={at === index ? 0 : -1} aria-current={at === index ? "date" : undefined} aria-label={`${liveDate(point.day, { day: "numeric", month: "long", year: "numeric" })}: ${liveMoney(channelSales(point, scope))} from ${num(channelOrders(point, scope))} sales`} onFocus={() => moveTo(at)} onPointerEnter={(event) => { if (event.pointerType === "mouse") moveTo(at); }} onKeyDown={(event) => onKeyDown(event, at)} className="group relative flex h-full min-w-0 justify-center rounded-[8px] focus-visible:outline-offset-[-2px]">
+              <span className="relative h-full w-[min(30px,70%)] overflow-hidden rounded-full"><motion.span className={`absolute inset-0 rounded-full ${at === index ? "cb-lens" : "cb-hatch"}`} initial={{ y: "100%" }} animate={{ y: `${fillY(channelSales(point, scope), max)}%` }} transition={{ duration: 0.7, ease: EXPO, delay: Math.min(at, 14) * 0.012 }} /></span>
             </button>)}
           </div>
-          {chosen && <motion.div key={chosen.day} className="cb-tip pointer-events-none absolute top-0 z-[3] min-w-[176px] rounded-xl px-3 py-2.5 text-xs" style={{ insetInlineStart: `${Math.max(8, Math.min(92, ((index + 0.5) / points.length) * 100))}%`, translateX: "-50%", y: `${Math.max(0, (1 - chosen.sales / max) * 100 - 32)}%` }} initial={{ opacity: 0, scale: 0.94 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.2 }} aria-hidden="true">
+          {chosen && <motion.div key={`${chosen.day}-${scope}`} className="cb-tip pointer-events-none absolute top-0 z-[3] min-w-[176px] rounded-xl px-3 py-2.5 text-xs" style={{ insetInlineStart: `${Math.max(8, Math.min(92, ((index + 0.5) / points.length) * 100))}%`, translateX: "-50%", y: `${Math.max(0, (1 - channelSales(chosen, scope) / max) * 100 - 32)}%` }} initial={{ opacity: 0, scale: 0.94 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.2 }} aria-hidden="true">
             <p className="mb-2 flex items-center justify-between gap-3 font-semibold"><span>{liveDate(chosen.day, { day: "numeric", month: "short", year: "numeric" })}</span><span className="cb-faint">SokoX</span></p>
-            <dl className="m-0 grid gap-1"><div className="flex justify-between gap-4"><dt className="opacity-70">Sales</dt><dd className="m-0 font-semibold">{liveMoney(chosen.sales)}</dd></div><div className="flex justify-between gap-4"><dt className="opacity-70">Orders</dt><dd className="m-0 font-semibold"><bdi dir="ltr">{num(chosen.orders)}</bdi></dd></div></dl>
+            <dl className="m-0 grid gap-1"><div className="flex justify-between gap-4"><dt className="opacity-70">Sales</dt><dd className="m-0 font-semibold">{liveMoney(channelSales(chosen, scope))}</dd></div><div className="flex justify-between gap-4"><dt className="opacity-70">{scope === "store" ? "Transactions" : "Orders"}</dt><dd className="m-0 font-semibold"><bdi dir="ltr">{num(channelOrders(chosen, scope))}</bdi></dd></div></dl>
           </motion.div>}
         </div>
       </div>
       <div className="cb-faint flex justify-between ps-12 pe-1 text-[11px] max-sm:ps-[38px]"><span><bdi dir="ltr">{liveDate(points[0]?.day ?? data.from)}</bdi></span><span><bdi dir="ltr">{liveDate(points[points.length - 1]?.day ?? data.to)}</bdi></span></div>
-    </> : <div className="cb-well grid h-[238px] place-items-center rounded-[16px] text-sm cb-muted max-sm:h-[210px]">No marketplace sales were recorded in this period.</div>}
+    </> : <div className="cb-well grid h-[238px] place-items-center rounded-[16px] text-sm cb-muted max-sm:h-[210px]">No {channelLabel(scope).toLowerCase()} sales were recorded in this period.</div>}
   </>;
 }
 function LiveOrdersHeatmap({ resource, loading, onRetry }: { resource: Resource<BusinessOrder[]> | null; loading: boolean; onRetry?: () => void }) {
@@ -1393,22 +1412,24 @@ function LiveOverviewView({ resource, orderResource = null, loading, days, onDay
   resource: Resource<BusinessOverview> | null; loading: boolean; days: number; onDaysChange: (days: number) => void; onRefresh?: () => void; onGo: (view: View) => void;
   orderResource?: Resource<BusinessOrder[]> | null;
 }) {
+  const [scope, setScope] = useState<Scope>("all");
   const data = resource?.data;
+  const totals = data ? channelTotals(data, scope) : null;
   const periodItems = [7, 30, 90].map((value) => ({ id: String(value), label: `${value} days` }));
   const lowShare = data?.stock.products ? Math.min(1, data.stock.low / data.stock.products) : 0;
   const outShare = data?.stock.products ? Math.min(1, data.stock.out / data.stock.products) : 0;
   return (
     <div className="flex flex-col gap-4">
       <motion.div className="flex flex-wrap items-center justify-between gap-2.5" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, delay: 0.12 }}>
-        <Segmented label="Sales period" items={periodItems} value={String(days)} onChange={(value) => onDaysChange(Number(value))} />
+        <div className="flex flex-wrap items-center gap-2.5"><Segmented tabs label="Sales channel" items={SCOPES} value={scope} onChange={setScope} /><Segmented label="Sales period" items={periodItems} value={String(days)} onChange={(value) => onDaysChange(Number(value))} /></div>
         {data && <p className="cb-faint text-[12.5px]"><bdi dir="ltr">{liveDate(data.from)}</bdi> – <bdi dir="ltr">{liveDate(data.to, { day: "numeric", month: "short", year: "numeric" })}</bdi> · Tanzania time</p>}
         <div className="flex gap-2"><button type="button" className="cb-btn" onClick={() => onGo("orders")}><ShoppingCart size={15} aria-hidden="true" />Open orders</button>{onRefresh && <button type="button" className="cb-btn cb-btn-ink" onClick={onRefresh}>Refresh data</button>}</div>
       </motion.div>
       <LiveResourceNotice title="Business overview" resource={resource} loading={loading} onRetry={onRefresh} />
       {data && <div className="@container"><div className="grid grid-cols-12 gap-4 max-sm:gap-3">
         <section aria-label="SokoX business figures" className="col-span-12 grid grid-cols-2 gap-4 max-sm:gap-2.5 @[760px]:grid-cols-4">
-          <LiveMetricTile i={0} tone="sky" label="Marketplace sales" tip="Paid marketplace sales in the selected period, as reported by SokoX." value={data.sales} format={liveMoney} detail={data.compare ? <>vs previous period <bdi dir="ltr">{liveMoney(data.previousSales)}</bdi></> : "Paid sales in this period"} art={data.series.length > 0 ? <MiniBars values={data.series.slice(-5).map((point) => point.sales)} delay={0.45} /> : undefined} more="See orders" onMore={() => onGo("orders")} />
-          <LiveMetricTile i={1} tone="mint" label="Marketplace orders" tip="Marketplace orders in the selected period." value={data.orders} format={num} detail={data.compare ? <>vs previous period <bdi dir="ltr">{num(data.previousOrders)}</bdi></> : "Orders in this period"} art={data.series.length > 0 ? <MiniBars values={data.series.slice(-5).map((point) => point.orders)} delay={0.5} /> : undefined} more="Open orders" onMore={() => onGo("orders")} />
+          <LiveMetricTile i={0} tone="sky" label={`${channelLabel(scope)} sales`} tip={`${channelLabel(scope)} sales in the selected period, as reported by SokoX.`} value={totals?.sales ?? 0} format={liveMoney} detail={data.compare ? <>vs previous period <bdi dir="ltr">{liveMoney(totals?.previousSales ?? 0)}</bdi></> : "Recorded sales in this period"} art={data.series.length > 0 ? <MiniBars values={data.series.slice(-5).map((point) => channelSales(point, scope))} delay={0.45} /> : undefined} more="See orders" onMore={() => onGo("orders")} />
+          <LiveMetricTile i={1} tone="mint" label={scope === "store" ? "In-store transactions" : scope === "online" ? "Online orders" : "Sales and transactions"} tip={scope === "store" ? "In-store sales recorded in SokoX." : scope === "online" ? "Marketplace orders in the selected period." : "Online orders and in-store transactions recorded in SokoX."} value={totals?.orders ?? 0} format={num} detail={data.compare ? <>vs previous period <bdi dir="ltr">{num(totals?.previousOrders ?? 0)}</bdi></> : "In this period"} art={data.series.length > 0 ? <MiniBars values={data.series.slice(-5).map((point) => channelOrders(point, scope))} delay={0.5} /> : undefined} more="Open workspace" onMore={() => onGo("workspace")} />
           <LiveMetricTile i={2} tone="lemon" label="Low stock" tip="Products SokoX estimates may run out within seven days." value={data.stock.low} format={num} detail="SokoX stock-pace estimate" art={<MiniRing share={lowShare} delay={0.55} />} more="View inventory" onMore={() => onGo("products")} />
           <LiveMetricTile i={3} tone="coral" label="Out of stock" tip="Products currently recorded at zero stock in SokoX." value={data.stock.out} format={num} detail="Current SokoX quantities" art={<MiniRing share={outShare} delay={0.6} />} more="View inventory" onMore={() => onGo("products")} />
         </section>
@@ -1423,14 +1444,14 @@ function LiveOverviewView({ resource, orderResource = null, loading, days, onDay
             <li><button type="button" onClick={() => onGo("products")} className="cb-btn cb-btn-ink w-full">Open inventory</button></li>
           </ul>
         </Land>
-        <Land i={2} className="cb-pane col-span-12 p-5 max-sm:p-4 @[1100px]:col-span-8" label="Marketplace sales over time"><LiveSalesChart data={data} /></Land>
-        <Land i={3} className="cb-pane col-span-12 p-5 max-sm:p-4 @[1100px]:col-span-7" label="Top marketplace products">
-          <h2 className="m-0 text-[15px] font-semibold">Products selling most</h2><p className="cb-faint mt-1 text-[12px]">Based on paid marketplace orders in this period.</p>
+        <Land i={2} className="cb-pane col-span-12 p-5 max-sm:p-4 @[1100px]:col-span-8" label={`${channelLabel(scope)} sales over time`}><LiveSalesChart data={data} scope={scope} /></Land>
+        <Land i={3} className="cb-pane col-span-12 p-5 max-sm:p-4 @[1100px]:col-span-7" label="Top products across channels">
+          <h2 className="m-0 text-[15px] font-semibold">Products selling most</h2><p className="cb-faint mt-1 text-[12px]">Based on sales across online and in-store channels.</p>
           {data.topProducts.length ? <ol className="m-0 mt-2 grid list-none p-0">{data.topProducts.slice(0, 5).map((item, index) => <li key={`${item.productId ?? item.name}-${index}`} className="flex items-center justify-between gap-3 border-b border-[var(--cb-line)] py-3 last:border-0"><span className="min-w-0 truncate"><bdi dir="ltr" className="cb-faint me-2">{index + 1}.</bdi>{item.name ?? "Removed product"}</span><span className="cb-muted shrink-0 text-xs"><bdi dir="ltr">{num(item.qty)}</bdi> sold</span></li>)}</ol> : <p className="cb-well mt-4 rounded-[14px] p-3.5 text-[13px]">No product sales are available in this period.</p>}
         </Land>
-        <Land i={4} className="cb-pane col-span-12 p-5 max-sm:p-4 @[1100px]:col-span-5" label="Recorded in-shop sales and buyers">
-          <h2 className="m-0 text-[15px] font-semibold">Business context</h2><p className="cb-faint mt-1 text-[12px]">Values returned by SokoX for the selected period.</p>
-          <div className="mt-4 grid grid-cols-2 gap-3"><div className="cb-well rounded-[15px] p-3.5"><small className="cb-faint">Recorded in-shop sales</small><p className="mt-1 text-xl font-semibold">{liveMoney(data.inShopSales)}</p><small className="cb-faint"><bdi dir="ltr">{num(data.inShopCount)}</bdi> sales</small></div><div className="cb-well rounded-[15px] p-3.5"><small className="cb-faint">Buyers</small><p className="mt-1 text-xl font-semibold"><bdi dir="ltr">{num(data.buyers)}</bdi></p><small className="cb-faint"><bdi dir="ltr">{num(data.returning)}</bdi> returning</small></div><div className="cb-well col-span-2 rounded-[15px] p-3.5"><small className="cb-faint">Paid orders waiting for confirmation</small><p className="mt-1 text-xl font-semibold"><bdi dir="ltr">{num(data.ordersToConfirm)}</bdi></p></div></div>
+        <Land i={4} className="cb-pane col-span-12 p-5 max-sm:p-4 @[1100px]:col-span-5" label="Online and in-store breakdown">
+          <h2 className="m-0 text-[15px] font-semibold">Channel breakdown</h2><p className="cb-faint mt-1 text-[12px]">Sales and counts reported by SokoX for the selected period.</p>
+          <div className="mt-4 grid grid-cols-2 gap-3"><div className="cb-well rounded-[15px] p-3.5"><small className="cb-faint">Online sales</small><p className="mt-1 text-xl font-semibold">{liveMoney(data.onlineSales)}</p><small className="cb-faint"><bdi dir="ltr">{num(data.orders)}</bdi> orders</small></div><div className="cb-well rounded-[15px] p-3.5"><small className="cb-faint">In-store sales</small><p className="mt-1 text-xl font-semibold">{liveMoney(data.inShopSales)}</p><small className="cb-faint"><bdi dir="ltr">{num(data.inShopCount)}</bdi> transactions</small></div><div className="cb-well rounded-[15px] p-3.5"><small className="cb-faint">Buyers</small><p className="mt-1 text-xl font-semibold"><bdi dir="ltr">{num(data.buyers)}</bdi></p><small className="cb-faint"><bdi dir="ltr">{num(data.returning)}</bdi> returning</small></div><div className="cb-well rounded-[15px] p-3.5"><small className="cb-faint">Waiting for confirmation</small><p className="mt-1 text-xl font-semibold"><bdi dir="ltr">{num(data.ordersToConfirm)}</bdi></p><small className="cb-faint">Online orders</small></div></div>
         </Land>
         <Land i={5} className="cb-pane col-span-12 p-5 max-sm:p-4 @[1100px]:col-span-7" label="Marketplace orders by weekday and time"><LiveOrdersHeatmap resource={orderResource} loading={loading} onRetry={onRefresh} /></Land>
         <Land i={6} className="cb-pane col-span-12 p-5 max-sm:p-4 @[1100px]:col-span-5" label="Marketplace order status"><LiveOrdersDonut resource={orderResource} loading={loading} onRetry={onRefresh} /></Land>
@@ -1439,14 +1460,16 @@ function LiveOverviewView({ resource, orderResource = null, loading, days, onDay
   );
 }
 
-function LiveAnalyticsView({ overview, orders, loading, onRefresh }: {
-  overview: Resource<BusinessOverview> | null; orders: Resource<BusinessOrder[]> | null; loading: boolean; onRefresh?: () => void;
+function LiveAnalyticsView({ overview, orders, loading, days, onDaysChange, onRefresh }: {
+  overview: Resource<BusinessOverview> | null; orders: Resource<BusinessOrder[]> | null; loading: boolean; days: number; onDaysChange: (days: number) => void; onRefresh?: () => void;
 }) {
-  return <div className="@container"><div className="grid grid-cols-12 gap-4 max-sm:gap-3">
-    <Land i={0} className="cb-pane col-span-12 p-5 max-sm:p-4" label="Marketplace sales chart">{overview?.data ? <LiveSalesChart data={overview.data} /> : <LiveResourceNotice title="Business overview" resource={overview} loading={loading} onRetry={onRefresh} />}</Land>
+  const [scope, setScope] = useState<Scope>("all");
+  const periodItems = [7, 30, 90].map((value) => ({ id: String(value), label: `${value} days` }));
+  return <div className="flex flex-col gap-4"><div className="flex flex-wrap items-center justify-between gap-2.5"><div className="flex flex-wrap items-center gap-2.5"><Segmented tabs label="Sales channel" items={SCOPES} value={scope} onChange={setScope} /><Segmented label="Sales period" items={periodItems} value={String(days)} onChange={(value) => onDaysChange(Number(value))} /></div>{overview?.data && <p className="cb-faint text-[12.5px]"><bdi dir="ltr">{liveDate(overview.data.from)}</bdi> – <bdi dir="ltr">{liveDate(overview.data.to, { day: "numeric", month: "short", year: "numeric" })}</bdi> · Tanzania time</p>}</div><div className="@container"><div className="grid grid-cols-12 gap-4 max-sm:gap-3">
+    <Land i={0} className="cb-pane col-span-12 p-5 max-sm:p-4" label={`${channelLabel(scope)} sales chart`}>{overview?.data ? <LiveSalesChart data={overview.data} scope={scope} /> : <LiveResourceNotice title="Business overview" resource={overview} loading={loading} onRetry={onRefresh} />}</Land>
     <Land i={1} className="cb-pane col-span-12 p-5 max-sm:p-4 @[1100px]:col-span-7" label="Order activity heatmap"><LiveOrdersHeatmap resource={orders} loading={loading} onRetry={onRefresh} /></Land>
     <Land i={2} className="cb-pane col-span-12 p-5 max-sm:p-4 @[1100px]:col-span-5" label="Order status chart"><LiveOrdersDonut resource={orders} loading={loading} onRetry={onRefresh} /></Land>
-  </div></div>;
+  </div></div></div>;
 }
 
 function DashboardView({ storeName, onGo, toast, liveMode = false, liveOverview = null, liveOrders = null, liveLoading = false, liveDays = 30, onLiveDaysChange = () => {}, onRefresh }: {
@@ -1569,7 +1592,7 @@ const ORDER_TABS: { id: OrderTab; label: string }[] = [
 function LiveOrderDetails({ order, onClose }: { order: BusinessOrder | null; onClose: () => void }) {
   return <Sheet open={!!order} onClose={onClose} title={order ? `Order ${order.id}` : "Order"} footer={order ? <button type="button" className="cb-btn cb-btn-ink" onClick={onClose}>Done</button> : undefined}>
     {order && <>
-      <div className="cb-faint flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px]"><LiveStatus value={order.status} /><span>Placed {liveDate(order.createdAt, { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" })}</span><span className="inline-flex items-center gap-1.5"><Globe size={14} aria-hidden="true" />Marketplace</span></div>
+      <div className="cb-faint flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px]"><LiveStatus value={order.status} /><span>Placed {liveDate(order.createdAt, { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" })}</span><span className="inline-flex items-center gap-1.5"><Globe size={14} aria-hidden="true" />Online · {order.fulfillment === "pickup" ? "Store pickup" : "Delivery"}</span></div>
       <section className="grid gap-3 border-t border-[var(--cb-line)] pt-[18px]" aria-label="Order items"><h3 className="text-[15px] font-semibold">Items</h3>{order.items.length ? <ul className="m-0 grid list-none gap-3 p-0">{order.items.map((item, index) => <li key={`${item.name}-${index}`} className="flex items-center gap-3"><span className="cb-thumb grid h-10 w-10 place-items-center rounded-xl text-[13px]" aria-hidden="true">{initialsOf(item.name)}</span><span className="min-w-0 flex-1"><b className="block truncate font-semibold">{item.name}</b><small className="cb-faint text-xs"><bdi dir="ltr">{num(item.quantity)}</bdi> × {liveMoney(item.unitPrice)}</small></span><b className="font-semibold">{liveMoney(item.quantity * item.unitPrice)}</b></li>)}</ul> : <p className="cb-muted text-[13px]">Line items are not available for this order.</p>}<dl className="m-0 grid gap-1.5 border-t border-dashed border-[var(--cb-line-2)] pt-2 text-[13.5px]"><div className="cb-muted flex justify-between"><dt>Customer</dt><dd className="m-0">{order.customerName ?? "SokoX customer"}</dd></div><div className="cb-muted flex justify-between"><dt>Payment status</dt><dd className="m-0">{statusText(order.paymentStatus)}</dd></div><div className="flex justify-between pt-1 text-[15px] font-semibold"><dt>Order total</dt><dd className="m-0">{liveMoney(order.total)}</dd></div></dl></section>
     </>}
   </Sheet>;
@@ -1583,7 +1606,7 @@ function LiveOrdersView({ resource, loading, overview, onRetry }: { resource: Re
   const statuses = [...new Set(orders.map((order) => order.status))].sort();
   const statusTabs = [{ id: "all", label: "All" }, ...statuses.map((value) => ({ id: value, label: statusText(value) }))];
   const shown = orders.filter((order) => {
-    const text = `${order.id} ${order.customerName ?? ""} ${order.status} ${order.paymentStatus}`.toLowerCase();
+    const text = `${order.id} ${order.customerName ?? ""} ${order.status} ${order.paymentStatus} ${order.fulfillment}`.toLowerCase();
     return (status === "all" || order.status === status) && (!query.trim() || text.includes(query.trim().toLowerCase()));
   });
   const pendingPayments = orders.filter((order) => !["paid", "complete", "completed", "refunded"].includes(order.paymentStatus.toLowerCase())).length;
@@ -1600,8 +1623,81 @@ function LiveOrdersView({ resource, loading, overview, onRetry }: { resource: Re
       <section className="cb-pane grid gap-3 rounded-[22px] p-4 sm:p-5" aria-label="SokoX marketplace orders">
         <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="m-0 text-[17px] font-semibold">Marketplace orders</h2><p className="cb-faint mt-1 text-[12.5px]">Latest {orders.length} orders available to this business.</p></div><label className="relative min-w-0 flex-[1_1_220px] sm:max-w-[300px]"><span className="sr-only">Search orders</span><Search size={16} className="cb-faint pointer-events-none absolute left-[13px] top-1/2 -translate-y-1/2" aria-hidden="true" /><input className="cb-input rounded-full pl-9 max-md:text-base" placeholder="Search order, customer, or status" value={query} onChange={(event) => setQuery(event.target.value)} /></label></div>
         <div className="cb-noscroll -m-[3px] overflow-x-auto p-[3px]"><Segmented tabs label="Order status" items={statusTabs} value={status} onChange={setStatus} /></div>
-        <div className="cb-scroll overflow-x-auto rounded-[17px] shadow-[inset_0_0_0_1px_var(--cb-line)]"><table className="w-full min-w-[760px] border-collapse text-[13px]"><thead><tr className="cb-muted bg-[var(--cb-surface-2)] text-left text-xs"><th scope="col" className="border-b border-[var(--cb-line)] px-4 py-3 font-semibold">Order</th><th scope="col" className="border-b border-[var(--cb-line)] px-3 py-3 font-semibold">Customer</th><th scope="col" className="border-b border-[var(--cb-line)] px-3 py-3 font-semibold">Placed</th><th scope="col" className="border-b border-[var(--cb-line)] px-3 py-3 font-semibold">Payment</th><th scope="col" className="border-b border-[var(--cb-line)] px-3 py-3 font-semibold">Status</th><th scope="col" className="border-b border-[var(--cb-line)] px-4 py-3 text-right font-semibold">Total</th></tr></thead><tbody>{shown.map((order, index) => <motion.tr key={order.id} tabIndex={0} onClick={() => setSelected(order)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setSelected(order); } }} className="cb-row cursor-pointer border-b border-[var(--cb-line)] last:border-b-0 focus-visible:outline-offset-[-2px]" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.28, delay: Math.min(index, 8) * 0.025 }}><td className="h-[52px] whitespace-nowrap px-4 py-1.5 font-semibold"><bdi dir="ltr">{order.id}</bdi></td><td className="whitespace-nowrap px-3.5 py-1.5"><span className="flex items-center gap-2.5"><Avatar m={{ initials: initialsOf(order.customerName ?? "SokoX customer"), name: order.customerName ?? "SokoX customer", hue: 206 }} size={28} /><span><b className="block font-semibold">{order.customerName ?? "SokoX customer"}</b><small className="cb-faint">Marketplace</small></span></span></td><td className="cb-muted whitespace-nowrap px-3.5 py-1.5 max-md:hidden">{liveDate(order.createdAt, { day: "numeric", month: "short", year: "numeric" })}</td><td className="whitespace-nowrap px-3.5 py-1.5 max-lg:hidden">{statusText(order.paymentStatus)}</td><td className="whitespace-nowrap px-3.5 py-1.5"><LiveStatus value={order.status} /></td><td className="whitespace-nowrap px-4 py-1.5 text-right font-semibold">{liveMoney(order.total)}</td></motion.tr>)}</tbody></table>{!shown.length && <div className="cb-muted grid place-items-center gap-1.5 px-4 py-14 text-center"><b className="font-semibold text-[var(--cb-text)]">{orders.length ? "No matching orders" : "No marketplace orders yet"}</b><span>{orders.length ? "Try another status or search term." : "Orders linked to this SokoX business will appear here."}</span></div>}</div>
+        <div className="cb-scroll overflow-x-auto rounded-[17px] shadow-[inset_0_0_0_1px_var(--cb-line)]"><table className="w-full min-w-[820px] border-collapse text-[13px]"><thead><tr className="cb-muted bg-[var(--cb-surface-2)] text-left text-xs"><th scope="col" className="border-b border-[var(--cb-line)] px-4 py-3 font-semibold">Order</th><th scope="col" className="border-b border-[var(--cb-line)] px-3 py-3 font-semibold">Customer</th><th scope="col" className="border-b border-[var(--cb-line)] px-3 py-3 font-semibold">Placed</th><th scope="col" className="border-b border-[var(--cb-line)] px-3 py-3 font-semibold">Channel / fulfilment</th><th scope="col" className="border-b border-[var(--cb-line)] px-3 py-3 font-semibold max-lg:hidden">Payment</th><th scope="col" className="border-b border-[var(--cb-line)] px-3 py-3 font-semibold">Status</th><th scope="col" className="border-b border-[var(--cb-line)] px-4 py-3 text-right font-semibold">Total</th></tr></thead><tbody>{shown.map((order, index) => <motion.tr key={order.id} tabIndex={0} onClick={() => setSelected(order)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setSelected(order); } }} className="cb-row cursor-pointer border-b border-[var(--cb-line)] last:border-b-0 focus-visible:outline-offset-[-2px]" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.28, delay: Math.min(index, 8) * 0.025 }}><td className="h-[52px] whitespace-nowrap px-4 py-1.5 font-semibold"><bdi dir="ltr">{order.id}</bdi></td><td className="whitespace-nowrap px-3.5 py-1.5"><span className="flex items-center gap-2.5"><Avatar m={{ initials: initialsOf(order.customerName ?? "SokoX customer"), name: order.customerName ?? "SokoX customer", hue: 206 }} size={28} /><span><b className="block font-semibold">{order.customerName ?? "SokoX customer"}</b><small className="cb-faint">Online customer</small></span></span></td><td className="cb-muted whitespace-nowrap px-3.5 py-1.5 max-md:hidden">{liveDate(order.createdAt, { day: "numeric", month: "short", year: "numeric" })}</td><td className="whitespace-nowrap px-3.5 py-1.5"><span className="block">Online</span><small className="cb-faint">{order.fulfillment === "pickup" ? "Store pickup" : "Delivery"}</small></td><td className="whitespace-nowrap px-3.5 py-1.5 max-lg:hidden">{statusText(order.paymentStatus)}</td><td className="whitespace-nowrap px-3.5 py-1.5"><LiveStatus value={order.status} /></td><td className="whitespace-nowrap px-4 py-1.5 text-right font-semibold">{liveMoney(order.total)}</td></motion.tr>)}</tbody></table>{!shown.length && <div className="cb-muted grid place-items-center gap-1.5 px-4 py-14 text-center"><b className="font-semibold text-[var(--cb-text)]">{orders.length ? "No matching orders" : "No marketplace orders yet"}</b><span>{orders.length ? "Try another status or search term." : "Orders linked to this SokoX business will appear here."}</span></div>}</div>
       </section>
+      <LiveOrderDetails order={selected} onClose={() => setSelected(null)} />
+    </>}
+  </div>;
+}
+
+function LiveCustomersView({ resource, loading, onRetry }: { resource: Resource<BusinessOrder[]> | null; loading: boolean; onRetry?: () => void }) {
+  const [query, setQuery] = useState("");
+  const orders = resource?.data ?? [];
+  const customers = useMemo(() => {
+    const grouped = new Map<string, { id: string; name: string; count: number; spend: number; lastOrder: string }>();
+    for (const order of orders) {
+      if (!order.customerId) continue;
+      const existing = grouped.get(order.customerId);
+      if (existing) {
+        existing.count += 1;
+        existing.spend += order.total;
+        if (order.createdAt > existing.lastOrder) existing.lastOrder = order.createdAt;
+      } else grouped.set(order.customerId, { id: order.customerId, name: order.customerName ?? "SokoX customer", count: 1, spend: order.total, lastOrder: order.createdAt });
+    }
+    return [...grouped.values()].sort((a, b) => b.lastOrder.localeCompare(a.lastOrder));
+  }, [orders]);
+  const shown = customers.filter((customer) => customer.name.toLowerCase().includes(query.trim().toLowerCase()));
+  const unlinked = orders.filter((order) => !order.customerId).length;
+  return <div className="flex flex-col gap-4">
+    <LiveResourceNotice title="Recent customer orders" resource={resource} loading={loading} onRetry={onRetry} />
+    {resource?.data && <>
+      <section aria-label="Customer activity summary" className="grid grid-cols-2 gap-3.5 xl:grid-cols-3">{[
+        { label: "Customers identified", value: num(customers.length), note: "Within the latest orders loaded" },
+        { label: "Orders reviewed", value: num(orders.length), note: "Latest marketplace records" },
+        { label: "Orders without a customer profile", value: num(unlinked), note: "Not included in customer totals" },
+      ].map((stat, i) => <Land key={stat.label} i={i} className="cb-pane grid min-w-0 content-start gap-1.5 rounded-[22px] px-5 py-[18px] max-sm:p-4" label={stat.label}><p className="cb-muted text-[12.5px] font-semibold">{stat.label}</p><p className="truncate text-[25px] font-semibold leading-[1.1] max-sm:text-[21px]">{stat.value}</p><p className="cb-faint text-[12px]">{stat.note}</p></Land>)}</section>
+      <section className="cb-pane grid gap-3 rounded-[22px] p-4 sm:p-5" aria-label="Recent SokoX customers">
+        <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="m-0 text-[17px] font-semibold">Recent customers</h2><p className="cb-faint mt-1 text-[12.5px]">Based on the latest {orders.length} online orders. Names are shown as provided by SokoX.</p></div><label className="relative min-w-0 flex-[1_1_220px] sm:max-w-[300px]"><span className="sr-only">Search customers</span><Search size={16} className="cb-faint pointer-events-none absolute start-[13px] top-1/2 -translate-y-1/2" aria-hidden="true" /><input className="cb-input rounded-full ps-9 max-md:text-base" placeholder="Search customer name" value={query} onChange={(event) => setQuery(event.target.value)} /></label></div>
+        <div className="cb-scroll overflow-x-auto rounded-[17px] shadow-[inset_0_0_0_1px_var(--cb-line)]"><table className="w-full min-w-[620px] border-collapse text-[13px]"><thead><tr className="cb-muted bg-[var(--cb-surface-2)] text-start text-xs"><th scope="col" className="border-b border-[var(--cb-line)] px-4 py-3 font-semibold">Customer</th><th scope="col" className="border-b border-[var(--cb-line)] px-3 py-3 font-semibold">Recent orders</th><th scope="col" className="border-b border-[var(--cb-line)] px-3 py-3 font-semibold">Recent order value</th><th scope="col" className="border-b border-[var(--cb-line)] px-4 py-3 font-semibold">Last order</th></tr></thead><tbody>{shown.map((customer) => <tr key={customer.id} className="border-b border-[var(--cb-line)] last:border-0"><td className="px-4 py-3"><span className="flex items-center gap-2.5"><Avatar m={{ initials: initialsOf(customer.name) || "SX", name: customer.name, hue: 206 }} size={32} /><b className="font-semibold">{customer.name}</b></span></td><td className="px-3 py-3"><bdi dir="ltr">{num(customer.count)}</bdi></td><td className="px-3 py-3 font-semibold">{liveMoney(customer.spend)}</td><td className="cb-muted px-4 py-3">{liveDate(customer.lastOrder, { day: "numeric", month: "short", year: "numeric" })}</td></tr>)}</tbody></table>
+          {!shown.length && <div className="cb-muted grid min-h-[160px] place-items-center px-4 text-center">{customers.length ? "No customers match that search." : "Customer-linked online orders will appear here when SokoX has them."}</div>}
+        </div>
+        <p className="cb-faint m-0 text-[11.5px]">Customer totals cover only the latest orders loaded for this view, not a lifetime total.</p>
+      </section>
+    </>}
+  </div>;
+}
+
+function LiveWorkspaceView({ resource, loading, onRetry }: { resource: Resource<BusinessOrder[]> | null; loading: boolean; onRetry?: () => void }) {
+  const [selected, setSelected] = useState<BusinessOrder | null>(null);
+  const orders = resource?.data ?? [];
+  const lanes = [
+    { key: "pending", label: "To confirm", filter: (status: string) => status === "pending" },
+    { key: "progress", label: "In progress", filter: (status: string) => status === "accepted" || status === "en_route" },
+    { key: "ready", label: "Ready", filter: (status: string) => status === "ready" },
+    { key: "closed", label: "Completed or cancelled", filter: (status: string) => status === "delivered" || status === "cancelled" },
+  ];
+  const known = new Set(["pending", "accepted", "en_route", "ready", "delivered", "cancelled"]);
+  const other = orders.filter((order) => !known.has(order.status));
+  return <div className="flex flex-col gap-4">
+    <LiveResourceNotice title="Online order workspace" resource={resource} loading={loading} onRetry={onRetry} />
+    {resource?.data && <>
+      <div className="flex flex-wrap items-end justify-between gap-2"><div><h2 className="m-0 text-[20px] font-semibold">Order workspace</h2><p className="cb-faint m-0 mt-1 text-[12.5px]">Recent online orders grouped by their SokoX status. No order changes are made here.</p></div><span className="cb-muted text-[12px]">Latest <bdi dir="ltr">{num(orders.length)}</bdi> orders</span></div>
+      <div className="cb-noscroll -m-[3px] overflow-x-auto p-[3px]"><div className="grid min-w-[920px] grid-cols-4 items-start gap-3 xl:gap-4">
+        {lanes.map((lane, index) => {
+          const cards = orders.filter((order) => lane.filter(order.status));
+          return <section key={lane.key} className="cb-well grid min-h-[280px] content-start gap-2.5 rounded-[18px] p-3" aria-label={`${lane.label}, ${cards.length} orders`}>
+            <header className="flex items-center justify-between gap-2 border-b border-[var(--cb-line)] pb-2"><h3 className="m-0 text-[13px] font-semibold">{lane.label}</h3><span className="cb-muted rounded-full bg-[var(--cb-glass-3)] px-2 py-0.5 text-[11px]"><bdi dir="ltr">{num(cards.length)}</bdi></span></header>
+            {cards.length ? cards.map((order, cardIndex) => <motion.button key={order.id} type="button" className="cb-pane grid w-full gap-2 rounded-[13px] p-3 text-start transition-colors duration-150 hover:bg-[var(--cb-glass-3)] focus-visible:outline-offset-2" onClick={() => setSelected(order)} initial={{ opacity: 0, y: 7 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25, delay: Math.min(cardIndex + index, 8) * 0.025 }}>
+              <span className="flex items-center justify-between gap-2"><b className="truncate text-[12.5px] font-semibold"><bdi dir="ltr">{order.id}</bdi></b><LiveStatus value={order.status} /></span>
+              <span className="truncate text-[12px]">{order.customerName ?? "SokoX customer"}</span>
+              <span className="flex items-center justify-between gap-2"><small className="cb-faint">Online · {order.fulfillment === "pickup" ? "Pickup" : "Delivery"}</small><b className="text-[12px] font-semibold">{liveMoney(order.total)}</b></span>
+              <small className="cb-faint">{liveDate(order.createdAt, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}</small>
+            </motion.button>) : <p className="cb-faint m-0 py-5 text-center text-[12px]">No orders in this stage.</p>}
+          </section>;
+        })}
+        {other.length > 0 && <section className="cb-well grid content-start gap-2.5 rounded-[18px] p-3" aria-label={`Other statuses, ${other.length} orders`}><header className="flex items-center justify-between gap-2 border-b border-[var(--cb-line)] pb-2"><h3 className="m-0 text-[13px] font-semibold">Other statuses</h3><span className="cb-muted rounded-full px-2 py-0.5 text-[11px]"><bdi dir="ltr">{num(other.length)}</bdi></span></header>{other.map((order) => <button key={order.id} type="button" className="cb-pane grid gap-2 rounded-[13px] p-3 text-start" onClick={() => setSelected(order)}><span className="flex items-center justify-between gap-2"><b className="text-[12px]"><bdi dir="ltr">{order.id}</bdi></b><LiveStatus value={order.status} /></span><span className="text-[12px]">{order.customerName ?? "SokoX customer"}</span><small className="cb-faint">Online · {order.fulfillment === "pickup" ? "Pickup" : "Delivery"}</small></button>)}</section>}
+      </div></div>
+      {!orders.length && <div className="cb-pane cb-muted grid min-h-[220px] place-items-center rounded-[18px] p-6 text-center">Online orders from this SokoX business will appear here.</div>}
       <LiveOrderDetails order={selected} onClose={() => setSelected(null)} />
     </>}
   </div>;
@@ -2541,9 +2637,11 @@ function SettingsView({ theme, palette, onTheme, onPalette, owner, store, onSave
   );
 }
 
-function LiveSettingsView({ owner, store, role, email, phone, theme, onTheme, onSignOut }: {
-  owner: string; store: string; role: "owner" | "staff"; email?: string | null; phone?: string | null; theme: CorbelTheme;
-  onTheme: (theme: CorbelTheme, trigger?: HTMLElement | null) => void; onSignOut?: () => void;
+function LiveSettingsView({ owner, store, role, email, phone, theme, palette, team, storeProfile, loading, onTheme, onPalette, onSignOut }: {
+  owner: string; store: string; role: "owner" | "staff"; email?: string | null; phone?: string | null; theme: CorbelTheme; palette: CorbelPalette;
+  team: Resource<BusinessTeamMember[]> | null; storeProfile: Resource<BusinessStore> | null;
+  loading: boolean;
+  onTheme: (theme: CorbelTheme, trigger?: HTMLElement | null) => void; onPalette: (palette: CorbelPalette) => void; onSignOut?: () => void;
 }) {
   const accountContact = email || phone;
   return <div className="grid gap-4 pb-2">
@@ -2551,7 +2649,7 @@ function LiveSettingsView({ owner, store, role, email, phone, theme, onTheme, on
       <Row title="Theme" desc="Choose a light or dark workspace.">
         <Segmented<CorbelTheme> items={[{ id: "light", label: "Light" }, { id: "dark", label: "Dark" }]} value={theme} label="Theme" onChange={(next) => onTheme(next, document.activeElement instanceof HTMLElement ? document.activeElement : null)} />
       </Row>
-      <div className="border-t border-[var(--cb-line)] pt-4"><Row title="Palette" desc="SokoX Business uses the existing Mono palette."><span className="cb-well inline-flex h-9 items-center rounded-full px-3.5 text-[13px] font-semibold">Mono</span></Row></div>
+      <div className="border-t border-[var(--cb-line)] pt-4"><Row id="cb-set-pal" title="Palette" desc="Choose a colour set for your dashboard."><PalettePicker value={palette} onChange={onPalette} /></Row></div>
     </SetCard>
     <SetCard i={1} title="SokoX account" sub="Your account details are managed in SokoX.">
       <dl className="m-0 grid gap-0">
@@ -2562,6 +2660,28 @@ function LiveSettingsView({ owner, store, role, email, phone, theme, onTheme, on
     </SetCard>
     <SetCard i={2} title="Business access" sub="Membership and permissions come from your existing SokoX business.">
       <div className="cb-well flex flex-wrap items-center justify-between gap-3 rounded-[14px] p-4"><span className="grid min-w-0 gap-1"><b className="truncate text-[14px] font-semibold">{store}</b><small className="cb-faint text-[12px]">Connected business</small></span><span className="cb-muted rounded-full bg-[var(--cb-glass-3)] px-3 py-1.5 text-[12px] font-semibold capitalize">{role}</span></div>
+    </SetCard>
+    <SetCard i={3} title="Store" sub="Profile and fulfilment settings from your SokoX business.">
+      <LiveResourceNotice title="Store profile" resource={storeProfile} loading={loading} />
+      {storeProfile?.data && <dl className="m-0 grid gap-0">
+        <div className="flex flex-wrap items-start justify-between gap-2 border-b border-[var(--cb-line)] py-3 first:pt-0"><dt className="cb-muted text-[13px]">Store name</dt><dd className="m-0 text-end text-[13px] font-semibold">{storeProfile.data.name}</dd></div>
+        {storeProfile.data.category && <div className="flex flex-wrap items-start justify-between gap-2 border-b border-[var(--cb-line)] py-3"><dt className="cb-muted text-[13px]">Category</dt><dd className="m-0 text-end text-[13px] font-semibold">{storeProfile.data.category}</dd></div>}
+        {storeProfile.data.phone && <div className="flex flex-wrap items-start justify-between gap-2 border-b border-[var(--cb-line)] py-3"><dt className="cb-muted text-[13px]">Store phone</dt><dd className="m-0 text-end text-[13px] font-semibold"><bdi dir="ltr">{storeProfile.data.phone}</bdi></dd></div>}
+        {storeProfile.data.description && <div className="flex flex-wrap items-start justify-between gap-2 border-b border-[var(--cb-line)] py-3"><dt className="cb-muted text-[13px]">Description</dt><dd className="m-0 max-w-[36rem] text-end text-[13px] leading-6">{storeProfile.data.description}</dd></div>}
+        {storeProfile.data.landmark && <div className="flex flex-wrap items-start justify-between gap-2 border-b border-[var(--cb-line)] py-3"><dt className="cb-muted text-[13px]">Location note</dt><dd className="m-0 max-w-[36rem] text-end text-[13px]">{storeProfile.data.landmark}</dd></div>}
+        <div className="grid grid-cols-2 gap-3 border-b border-[var(--cb-line)] py-3">
+          <div className="cb-well rounded-[12px] p-3"><small className="cb-faint">Online delivery</small><p className="m-0 mt-1 text-[13px] font-semibold">{storeProfile.data.deliveryEnabled == null ? "Not set" : storeProfile.data.deliveryEnabled ? "Enabled" : "Disabled"}</p>{storeProfile.data.deliveryFee != null && <small className="cb-faint">Fee {liveMoney(storeProfile.data.deliveryFee)}</small>}{storeProfile.data.deliveryRadiusKm != null && <small className="cb-faint block">Radius <bdi dir="ltr">{storeProfile.data.deliveryRadiusKm}</bdi> km</small>}</div>
+          <div className="cb-well rounded-[12px] p-3"><small className="cb-faint">Store pickup</small><p className="m-0 mt-1 text-[13px] font-semibold">{storeProfile.data.pickupEnabled == null ? "Not set" : storeProfile.data.pickupEnabled ? "Enabled" : "Disabled"}</p>{storeProfile.data.pickupNote && <small className="cb-faint block">{storeProfile.data.pickupNote}</small>}</div>
+        </div>
+        {storeProfile.data.openingHours && <div className="flex flex-wrap items-start justify-between gap-2 py-3"><dt className="cb-muted text-[13px]">Opening hours</dt><dd className="cb-muted m-0 max-w-[36rem] text-end text-[12px]">{Object.entries(storeProfile.data.openingHours).map(([day, hours]) => <span key={day} className="block capitalize">{day.replaceAll("_", " ")}: {typeof hours === "string" || typeof hours === "number" ? String(hours) : JSON.stringify(hours)}</span>)}</dd></div>}
+      </dl>}
+    </SetCard>
+    <SetCard i={4} title="Team" sub="Business members visible to your SokoX account. Roles are managed in SokoX.">
+      <LiveResourceNotice title="Business team" resource={team} loading={loading} />
+      {team?.data && (team.data.length ? <ul className="m-0 grid list-none gap-2 p-0">{team.data.map((member, index) => {
+        const name = member.name ?? (member.isCurrentUser ? owner : "Business member");
+        return <li key={`${member.userId}-${index}`} className="cb-well flex items-center gap-3 rounded-[14px] p-3"><Avatar m={{ initials: initialsOf(name) || "SX", name, hue: 206 }} size={36} /><span className="min-w-0 flex-1"><b className="block truncate text-[13px] font-semibold">{name}{member.isCurrentUser ? " · You" : ""}</b><small className="cb-faint capitalize">{member.role}</small></span><span className="cb-muted rounded-full bg-[var(--cb-glass-3)] px-2.5 py-1 text-[11px] font-semibold capitalize">{member.role}</span></li>;
+      })}</ul> : <p className="cb-muted m-0 text-[13px]">No business members were returned by SokoX.</p>)}
     </SetCard>
   </div>;
 }
@@ -2592,6 +2712,7 @@ const PAGES: Record<View, NavItem> = {
   help: { id: "help", label: "Help center", icon: CircleHelp, full: true },
 };
 const isFull = (v: View): v is FullView => PAGES[v].full === true;
+const isPageLocked = (v: View, liveMode: boolean) => PAGES[v].full === true && !(liveMode && (v === "customers" || v === "analytics" || v === "workspace"));
 const TITLES: Record<View, string> = Object.fromEntries(Object.values(PAGES).map((p) => [p.id, p.label])) as Record<View, string>;
 
 /** The seven tabs across the top, in the template's order. */
@@ -3531,7 +3652,7 @@ export default function CorbelDashboard({
   const curInMore = curTab !== null && overTabs.includes(curTab);
   const tabValue: TabId | "more" | null = curInMore ? "more" : curTab;
   const tabItems: PillItem<TabId | "more">[] = [
-     ...shownTabs.map((id) => ({ id, label: PAGES[id].label, locked: PAGES[id].full, count: !liveMode && id === "orders" ? openOrders : undefined })),
+     ...shownTabs.map((id) => ({ id, label: PAGES[id].label, locked: isPageLocked(id, liveMode), count: !liveMode && id === "orders" ? openOrders : undefined })),
     ...(overTabs.length
       ? [{
           id: "more" as const,
@@ -3544,12 +3665,12 @@ export default function CorbelDashboard({
       : []),
   ];
   const subs = curTab ? SUBS[curTab] : undefined;
-  const locked = isFull(view);
+  const locked = isPageLocked(view, liveMode);
 
   /* phones: the pages that are not on the dock live behind More */
-  const inSheet = isFull(view) || view === "settings";
+  const inSheet = locked || view === "settings";
   const dockBtns: { id: string; label: string; icon: LucideIcon; onClick: (el: HTMLButtonElement) => void; current?: boolean; expanded?: boolean; count?: number; bell?: boolean; locked?: boolean; className?: string }[] = [
-    { id: "workspace", label: "Workspace", icon: Kanban, onClick: () => go("workspace"), current: view === "workspace", locked: true, className: "max-lg:hidden" },
+    { id: "workspace", label: "Workspace", icon: Kanban, onClick: () => go("workspace"), current: view === "workspace", locked: !liveMode, className: "max-lg:hidden" },
     { id: "settings", label: "Settings", icon: Settings, onClick: () => go("settings"), current: view === "settings", className: "max-lg:hidden" },
     { id: "help", label: "Help center", icon: CircleHelp, onClick: () => go("help"), current: view === "help", locked: true, className: "max-lg:hidden" },
     { id: "more", label: "More pages", icon: MoreHorizontal, onClick: () => { setBell(false); setMoreSheet((o) => !o); }, expanded: moreSheet, className: "lg:hidden" },
@@ -3718,7 +3839,7 @@ export default function CorbelDashboard({
                     label="In this section"
                     value={view}
                     onSelect={go}
-                    items={subs.map((x) => ({ id: x.id, label: x.label, locked: PAGES[x.id].full }))}
+                    items={subs.map((x) => ({ id: x.id, label: x.label, locked: isPageLocked(x.id, liveMode) }))}
                   />
                 </motion.div>
               )}
@@ -3733,7 +3854,9 @@ export default function CorbelDashboard({
             <AnimatePresence mode="wait" initial={false}>
               <motion.div key={view} className={locked ? "flex flex-col lg:flex-1" : undefined} exit={{ opacity: 0, y: -8, transition: { duration: 0.2 } }}>
                 {view === "dashboard" && <DashboardView storeName={storeName} onGo={go} toast={toast} liveMode={liveMode} liveOverview={liveSnapshot?.overview ?? null} liveOrders={liveSnapshot?.orders ?? null} liveLoading={liveLoading} liveDays={liveDays} onLiveDaysChange={onLiveDaysChange} onRefresh={onLiveRefresh} />}
-                {liveMode && view === "analytics" && <LiveAnalyticsView overview={liveSnapshot?.overview ?? null} orders={liveSnapshot?.orders ?? null} loading={liveLoading} onRefresh={onLiveRefresh} />}
+                {liveMode && view === "analytics" && <LiveAnalyticsView overview={liveSnapshot?.overview ?? null} orders={liveSnapshot?.orders ?? null} loading={liveLoading} days={liveDays} onDaysChange={onLiveDaysChange ?? (() => {})} onRefresh={onLiveRefresh} />}
+                {liveMode && view === "customers" && <LiveCustomersView resource={liveSnapshot?.orders ?? null} loading={liveLoading} onRetry={onLiveRefresh} />}
+                {liveMode && view === "workspace" && <LiveWorkspaceView resource={liveSnapshot?.orders ?? null} loading={liveLoading} onRetry={onLiveRefresh} />}
                 {view === "orders" && (liveMode
                   ? <LiveOrdersView resource={liveSnapshot?.orders ?? null} loading={liveLoading} overview={liveSnapshot?.overview.data ?? null} onRetry={onLiveRefresh} />
                   : <OrdersView orders={orders} onOpen={setOpenOrder} />)}
@@ -3751,8 +3874,8 @@ export default function CorbelDashboard({
                     team={team}
                   />
                 )}
-                {liveMode && view === "settings" && <LiveSettingsView owner={ownerName} store={storeName} role={liveRole} email={liveAccountEmail} phone={liveAccountPhone} theme={theme} onTheme={setThemeTo} onSignOut={onLiveSignOut} />}
-                {liveMode && view !== "dashboard" && view !== "orders" && view !== "products" && view !== "settings" && view !== "analytics" && <div className="cb-pane grid min-h-[250px] content-center justify-items-center gap-2 p-8 text-center"><h2 className="m-0 text-[20px] font-semibold">{TITLES[view]}</h2><p className="cb-muted max-w-md text-[13px]">This section does not have a connected SokoX data source yet. No sample records are shown here.</p><a href="/demo" className="cb-btn cb-btn-ink mt-2">Explore the current demo</a></div>}
+                {liveMode && view === "settings" && <LiveSettingsView owner={ownerName} store={storeName} role={liveRole} email={liveAccountEmail} phone={liveAccountPhone} theme={theme} palette={palette} team={liveSnapshot?.team ?? null} storeProfile={liveSnapshot?.store ?? null} loading={liveLoading} onTheme={setThemeTo} onPalette={setPalette} onSignOut={onLiveSignOut} />}
+                {liveMode && view !== "dashboard" && view !== "orders" && view !== "products" && view !== "settings" && view !== "analytics" && view !== "customers" && view !== "workspace" && <div className="cb-pane grid min-h-[250px] content-center justify-items-center gap-2 p-8 text-center"><h2 className="m-0 text-[20px] font-semibold">{TITLES[view]}</h2><p className="cb-muted max-w-md text-[13px]">This section does not have a connected SokoX data source yet. No sample records are shown here.</p><a href="/demo" className="cb-btn cb-btn-ink mt-2">Explore the current demo</a></div>}
                 {!liveMode && isFull(view) && <LockedView id={view} />}
               </motion.div>
             </AnimatePresence>

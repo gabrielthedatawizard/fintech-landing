@@ -643,14 +643,14 @@ export default function WorkspaceClient() {
     setSnapshot(null);
     setNotice("");
     try {
-      const data = await loadWorkspaceSnapshot(supabase, activeBusiness.id, days);
+      const data = await loadWorkspaceSnapshot(supabase, activeBusiness.id, days, session?.user.id ?? "");
       if (requestVersion === refreshVersion.current) setSnapshot(data);
     } catch {
       if (requestVersion === refreshVersion.current) setNotice("SokoX could not refresh this workspace. Try again.");
     } finally {
       if (requestVersion === refreshVersion.current) setSnapshotLoading(false);
     }
-  }, [activeBusiness, days]);
+  }, [activeBusiness, days, session?.user.id]);
 
   useEffect(() => { void refreshWorkspace(); }, [refreshWorkspace]);
 

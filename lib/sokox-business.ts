@@ -16,7 +16,7 @@ export type Resource<T> = {
   error: string | null;
 };
 
-export type SalesPoint = { day: string; sales: number; orders: number };
+export type SalesPoint = { day: string; sales: number; onlineSales: number; inShopSales: number; orders: number; inShopOrders: number };
 export type TopProduct = { productId: string | null; name: string | null; qty: number; amount: number };
 export type StockAlert = { productId: string; name: string; option: string | null; left: number; days: number };
 
@@ -25,9 +25,13 @@ export type BusinessOverview = {
   to: string;
   today: string;
   sales: number;
+  onlineSales: number;
   orders: number;
   previousSales: number;
+  previousOnlineSales: number;
+  previousInShopSales: number;
   previousOrders: number;
+  previousInShopOrders: number;
   compare: boolean;
   series: SalesPoint[];
   topProducts: TopProduct[];
@@ -60,18 +64,44 @@ export type InventoryRow = {
 
 export type BusinessOrder = {
   id: string;
+  customerId: string | null;
   status: string;
   paymentStatus: string;
   createdAt: string;
+  fulfillment: "delivery" | "pickup";
   total: number;
   customerName: string | null;
   items: { name: string; quantity: number; unitPrice: number }[];
+};
+
+export type BusinessTeamMember = {
+  userId: string;
+  name: string | null;
+  role: "owner" | "staff";
+  isCurrentUser: boolean;
+};
+
+export type BusinessStore = {
+  name: string;
+  category: string | null;
+  phone: string | null;
+  description: string | null;
+  photoUrl: string | null;
+  openingHours: Record<string, unknown> | null;
+  landmark: string | null;
+  deliveryRadiusKm: number | null;
+  deliveryEnabled: boolean | null;
+  deliveryFee: number | null;
+  pickupEnabled: boolean | null;
+  pickupNote: string | null;
 };
 
 export type WorkspaceSnapshot = {
   overview: Resource<BusinessOverview>;
   inventory: Resource<InventoryRow[]>;
   orders: Resource<BusinessOrder[]>;
+  team: Resource<BusinessTeamMember[]>;
+  store: Resource<BusinessStore>;
 };
 
 const numeric = (value: unknown): number => {
@@ -97,6 +127,23 @@ function dateBefore(dateKey: string, days: number): string {
   const date = new Date(`${dateKey}T00:00:00.000Z`);
   date.setUTCDate(date.getUTCDate() - days);
   return date.toISOString().slice(0, 10);
+}
+
+function darDayAfter(dateKey: string): string {
+  const date = new Date(`${dateKey}T00:00:00.000Z`);
+  date.setUTCDate(date.getUTCDate() + 1);
+  return date.toISOString().slice(0, 10);
+}
+
+function darDay(value: string): string {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Africa/Dar_es_Salaam",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date(value));
+  const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+  return `${values.year}-${values.month}-${values.day}`;
 }
 
 export async function loadProfileSummary(
@@ -165,20 +212,52 @@ async function loadOverview(
 
   const raw = data as Record<string, any>;
   const stock = raw.stock && typeof raw.stock === "object" ? raw.stock : {};
+  const previousFrom = dateBefore(from, Math.max(1, days));
+  const shopRows = await loadInShopSales(client, businessId, previousFrom, to);
+  const shopByDay = new Map<string, { sales: number; count: number }>();
+  for (const row of shopRows) {
+    const day = darDay(String(row.created_at ?? ""));
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) continue;
+    const current = shopByDay.get(day) ?? { sales: 0, count: 0 };
+    current.sales += numeric(row.total);
+    current.count += 1;
+    shopByDay.set(day, current);
+  }
+  const previousTo = dateBefore(from, 1);
+  const previousShopRows = shopRows.filter((row: any) => {
+    const day = darDay(String(row.created_at ?? ""));
+    return day >= previousFrom && day <= previousTo;
+  });
+  const previousInShopSales = previousShopRows.reduce((sum: number, row: any) => sum + numeric(row.total), 0);
+  const previousInShopOrders = previousShopRows.length;
+  const inShopSales = numeric(raw.in_shop?.sales);
+  const onlineSales = Math.max(0, numeric(raw.sales) - inShopSales);
   return {
     from: String(raw.from ?? from),
     to: String(raw.to ?? to),
     today: String(raw.today ?? to),
     sales: numeric(raw.sales),
+    onlineSales,
     orders: Math.round(numeric(raw.orders)),
     previousSales: numeric(raw.prev_sales),
+    previousOnlineSales: Math.max(0, numeric(raw.prev_sales) - previousInShopSales),
+    previousInShopSales,
     previousOrders: Math.round(numeric(raw.prev_orders)),
+    previousInShopOrders,
     compare: raw.compare === true,
-    series: (Array.isArray(raw.series) ? raw.series : []).map((point: any) => ({
-      day: String(point?.day ?? ""),
-      sales: numeric(point?.sales),
-      orders: Math.round(numeric(point?.orders)),
-    })).filter((point: SalesPoint) => /^\d{4}-\d{2}-\d{2}$/.test(point.day)),
+    series: (Array.isArray(raw.series) ? raw.series : []).map((point: any) => {
+      const day = String(point?.day ?? "");
+      const inShop = shopByDay.get(day) ?? { sales: 0, count: 0 };
+      const sales = numeric(point?.sales);
+      return {
+        day,
+        sales,
+        onlineSales: Math.max(0, sales - inShop.sales),
+        inShopSales: inShop.sales,
+        orders: Math.round(numeric(point?.orders)),
+        inShopOrders: inShop.count,
+      };
+    }).filter((point: SalesPoint) => /^\d{4}-\d{2}-\d{2}$/.test(point.day)),
     topProducts: (Array.isArray(raw.top) ? raw.top : []).map((item: any) => ({
       productId: textOrNull(item?.product_id),
       name: textOrNull(item?.name),
@@ -199,10 +278,35 @@ async function loadOverview(
     },
     buyers: Math.round(numeric(raw.buyers)),
     returning: Math.round(numeric(raw.returning)),
-    inShopSales: numeric(raw.in_shop?.sales),
+    inShopSales,
     inShopCount: Math.round(numeric(raw.in_shop?.count)),
     ordersToConfirm: Math.round(numeric(raw.to_confirm)),
   };
+}
+
+async function loadInShopSales(
+  client: SupabaseClient<any>,
+  businessId: string,
+  from: string,
+  to: string,
+): Promise<{ total: number; created_at: string }[]> {
+  const rows: { total: number; created_at: string }[] = [];
+  const pageSize = 1000;
+  for (let offset = 0; ; offset += pageSize) {
+    const { data, error } = await client
+      .from("in_shop_sales")
+      .select("total,created_at")
+      .eq("business_id", businessId)
+      .is("undone_at", null)
+      .gte("created_at", `${from}T00:00:00+03:00`)
+      .lt("created_at", `${darDayAfter(to)}T00:00:00+03:00`)
+      .order("created_at", { ascending: true })
+      .range(offset, offset + pageSize - 1);
+    if (error) throw error;
+    const page = (data ?? []) as { total: number; created_at: string }[];
+    rows.push(...page);
+    if (page.length < pageSize) return rows;
+  }
 }
 
 type RawStockUnit = {
@@ -319,7 +423,7 @@ async function loadOrders(
 ): Promise<BusinessOrder[]> {
   const { data, error } = await client
     .from("orders")
-    .select("id,status,payment_status,created_at,total")
+    .select("id,customer_id,status,payment_status,created_at,total,fulfillment")
     .eq("business_id", businessId)
     .order("created_at", { ascending: false })
     .limit(50);
@@ -362,13 +466,80 @@ async function loadOrders(
 
   return rows.map((row: any) => ({
     id: String(row.id),
+    customerId: textOrNull(row.customer_id),
     status: String(row.status ?? "unknown"),
     paymentStatus: String(row.payment_status ?? "unknown"),
     createdAt: String(row.created_at ?? ""),
+    fulfillment: row.fulfillment === "pickup" ? "pickup" : "delivery",
     total: numeric(row.total),
     customerName: customerNames.get(String(row.id)) ?? null,
     items: itemsByOrder.get(String(row.id)) ?? [],
   }));
+}
+
+async function loadBusinessTeam(
+  client: SupabaseClient<any>,
+  businessId: string,
+  userId: string,
+): Promise<BusinessTeamMember[]> {
+  const { data, error } = await client
+    .from("business_members")
+    .select("user_id,role")
+    .eq("business_id", businessId);
+  if (error) throw error;
+  const members = (data ?? []).map((row: any) => ({
+    userId: String(row.user_id ?? ""),
+    role: row.role === "owner" ? "owner" as const : "staff" as const,
+  })).filter((member: { userId: string }) => member.userId);
+  const ids = [...new Set(members.map((member: { userId: string }) => member.userId))];
+  const names = new Map<string, string>();
+  if (ids.length) {
+    const profiles = await client.from("profiles").select("id,full_name").in("id", ids);
+    if (!profiles.error) {
+      for (const profile of profiles.data ?? []) {
+        const name = textOrNull(profile.full_name);
+        if (name) names.set(String(profile.id), name);
+      }
+    }
+  }
+  return members.map((member: { userId: string; role: "owner" | "staff" }) => ({
+    ...member,
+    name: names.get(member.userId) ?? null,
+    isCurrentUser: member.userId === userId,
+  }));
+}
+
+async function loadBusinessStore(
+  client: SupabaseClient<any>,
+  businessId: string,
+): Promise<BusinessStore> {
+  const [{ data: profile, error: profileError }, settingsResult] = await Promise.all([
+    client.rpc("business_profile", { business_id: businessId }),
+    client.from("business_settings")
+      .select("delivery_enabled,delivery_fee,pickup_enabled,pickup_note")
+      .eq("business_id", businessId)
+      .maybeSingle(),
+  ]);
+  if (profileError) throw profileError;
+  if (settingsResult.error) throw settingsResult.error;
+  const row = Array.isArray(profile) ? profile[0] : profile;
+  if (!row || typeof row !== "object") throw new Error("The SokoX store profile was unavailable.");
+  const settings: Record<string, unknown> = settingsResult.data ?? {};
+  const hours = row.opening_hours;
+  return {
+    name: String(row.name ?? "Business"),
+    category: textOrNull(row.category),
+    phone: textOrNull(row.phone),
+    description: textOrNull(row.description),
+    photoUrl: textOrNull(row.photo_url),
+    openingHours: hours && typeof hours === "object" && !Array.isArray(hours) ? hours as Record<string, unknown> : null,
+    landmark: textOrNull(row.landmark_description),
+    deliveryRadiusKm: row.delivery_radius_km == null ? null : numeric(row.delivery_radius_km),
+    deliveryEnabled: typeof settings.delivery_enabled === "boolean" ? settings.delivery_enabled : null,
+    deliveryFee: settings.delivery_fee == null ? null : numeric(settings.delivery_fee),
+    pickupEnabled: typeof settings.pickup_enabled === "boolean" ? settings.pickup_enabled : null,
+    pickupNote: textOrNull(settings.pickup_note),
+  };
 }
 
 async function resource<T>(run: () => Promise<T>): Promise<Resource<T>> {
@@ -383,13 +554,16 @@ export async function loadWorkspaceSnapshot(
   client: SupabaseClient<any>,
   businessId: string,
   days: number,
+  userId: string,
 ): Promise<WorkspaceSnapshot> {
-  const [overview, inventory, orders] = await Promise.all([
+  const [overview, inventory, orders, team, store] = await Promise.all([
     resource(() => loadOverview(client, businessId, days)),
     resource(() => loadInventory(client, businessId)),
     resource(() => loadOrders(client, businessId)),
+    resource(() => loadBusinessTeam(client, businessId, userId)),
+    resource(() => loadBusinessStore(client, businessId)),
   ]);
-  return { overview, inventory, orders };
+  return { overview, inventory, orders, team, store };
 }
 
 export async function receiveStock(
