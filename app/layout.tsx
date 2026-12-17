@@ -10,9 +10,9 @@ const brandFont = Manrope({
 });
 
 export const metadata: Metadata = {
-  title: "SokoX Business — Clear inventory for independent shops",
+  title: "SokoX Business — Inventory, orders and sales in one view",
   description:
-    "Keep products, orders, and restocks in one clear inventory workspace for small shops.",
+    "Review products, stock, marketplace orders, and in-store sales from your existing SokoX business.",
 };
 
 export default function RootLayout({
