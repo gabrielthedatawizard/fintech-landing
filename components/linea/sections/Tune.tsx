@@ -8,10 +8,10 @@ export default function Tune() {
       <div className="tune__inner l-wrap">
         <div className="tune__stage">
           <p className="tune__meta m-text-6">
-            <span><i aria-hidden="true" />Workspace preview</span>
-            <span>Products · stock and orders</span>
+            <span><i aria-hidden="true" />Live preview</span>
+            <span>Size L · Weight 600 · Dark</span>
           </p>
-          <p className="tune__sample m-text-2"><span className="tune__line" style={{ '--len': "17" } as CSSProperties}>Inventory in view</span> <span className="tune__line" style={{ '--len': "16" } as CSSProperties}>Orders in motion</span></p>
+          <p className="tune__sample m-text-2"><span className="tune__line" style={{ '--len': "13" } as CSSProperties}>Available now</span> <span className="tune__line" style={{ '--len': "13" } as CSSProperties}>Sales in view</span></p>
         </div>
         <div className="tune__body">
           <div className="tune__head">

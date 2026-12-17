@@ -63,7 +63,7 @@ export default function Hero() {
           <div className="hero__lower">
             <p className="m-text-4 hero__lead">SokoX Business brings inventory, marketplace orders and in-store sales together in your existing business workspace.</p>
             <ul className="hero__proof m-text-6" data-8b-items=":scope > li">
-              <li><svg viewBox="0 0 16 16" aria-hidden="true"><path className="hero__tick" d="M3 8.5l3 3 7-7" /></svg>Inventory and orders</li>
+              <li><svg viewBox="0 0 16 16" aria-hidden="true"><path className="hero__star" d="M8 1.2l2 4.3 4.7.5-3.5 3.2 1 4.6L8 11.4l-4.2 2.4 1-4.6L1.3 6l4.7-.5z" /></svg>Inventory and orders</li>
               <li><svg viewBox="0 0 16 16" aria-hidden="true"><path className="hero__tick" d="M3 8.5l3 3 7-7" /></svg>Online and in-store sales</li>
               <li><svg viewBox="0 0 16 16" aria-hidden="true"><path className="hero__tick" d="M3 8.5l3 3 7-7" /></svg>Live workspace and sample demo</li>
             </ul>
