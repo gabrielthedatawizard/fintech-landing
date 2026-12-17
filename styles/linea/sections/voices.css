@@ -15,7 +15,8 @@
   #voices .voices__cols { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
   #voices .voices__col { display: grid; gap: 1rem; align-content: start; }
   #voices .voices__col + .voices__col { margin-top: 4.5rem; }
-  #voices .voices__tag { color: var(--color-5); font-size: 0.8125rem; font-weight: 600; letter-spacing: 0.03em; text-transform: uppercase; }
+  #voices .voices__stars { display: flex; gap: 0.1875rem; }
+  #voices .voices__stars svg { width: 0.875rem; height: 0.875rem; fill: var(--color-4); }
   @media (max-width: 63.99rem) {
     #voices .voices__grid { grid-template-columns: 1fr; }
     #voices .voices__photo { aspect-ratio: 4 / 3.4; }
