@@ -38,6 +38,13 @@ motion style without updating this file.
 - Layout: `max-w-[1368px]` containers with `px-6`; large desktop section
   rhythm (`padding-block: 112px`, tall min-heights) collapsing at 1100px and
   700px. Mobile stacks copy before visuals; CTAs go full-width.
+- Landing story: photo-led hero, editorial product-photo gallery, a sticky
+  illustrative workspace panel beside inventory/order/sales explanations,
+  separate online and recorded in-store activity, three clear onboarding
+  steps, FAQ, demo distinction, and a direct workspace CTA. Use local,
+  credited photography; photos must not imply a real SokoX merchant affiliation.
+  Mock interface panels must say they are illustrative/sample. Never add fake
+  metrics, testimonials, plan names, prices, or destinations.
 
 ## Visual design (dashboard)
 
