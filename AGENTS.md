@@ -18,6 +18,13 @@ motion style without updating this file.
 
 ## Visual design (landing)
 
+Current owner direction (overrides the earlier landing bullets below): reproduce
+the 8B Linea template's layout, Host Grotesk typography, palette, photography,
+and scroll motion. Change its copy and link destinations for SokoX Business;
+keep all claims factual, remove unsupported ratings/reviews/pricing/contact
+details, and leave `/dashboard` and `/demo` unchanged. The dashboard keeps its
+existing SokoX palette and visual system.
+
 - Tokens live in `@theme` in `app/globals.css`: background `#FFFFFF`, surface
   `#F4F4F6`, raised `#EAEAEC`, border `#E3E6E9`, text `#000000`, muted text
   `#6A6D78`, and one violet accent `#5700FF`.

@@ -12,8 +12,18 @@ const brandFont = Manrope({
 export const metadata: Metadata = {
   title: "SokoX Business — Inventory, orders and sales in one view",
   description:
-    "Review products, stock, marketplace orders, and in-store sales from your existing SokoX business.",
+    "Review inventory, marketplace orders and in-store sales in your existing SokoX business workspace.",
+  generator: "8B Templates",
+  openGraph: {
+    type: "website",
+    title: "SokoX Business — Inventory, orders and sales in one view",
+    description:
+      "Review inventory, marketplace orders and in-store sales in your existing SokoX business workspace.",
+  },
+  twitter: { card: "summary" },
 };
+
+const motionGate = "if (matchMedia('(prefers-reduced-motion: no-preference)').matches && CSS.supports('animation-timeline: view()')) document.documentElement.setAttribute('data-8b-live', '');";
 
 export default function RootLayout({
   children,
@@ -21,7 +31,12 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" dir="ltr">
+    <html lang="en" dir="ltr" suppressHydrationWarning>
+      <head>
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
+        <link rel="preload" href="https://fonts.gstatic.com/s/hostgrotesk/v5/co3BmWBnlCJ3U42vbbfdwMjZpFjm.woff2" as="font" type="font/woff2" crossOrigin="" />
+        <script dangerouslySetInnerHTML={{ __html: motionGate }} />
+      </head>
       <body className={brandFont.variable}>{children}</body>
     </html>
   );
